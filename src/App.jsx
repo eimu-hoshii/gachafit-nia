@@ -1024,6 +1024,15 @@ export default function App() {
                               >
                                 {ex.category.toUpperCase()}
                               </span>
+                              {ex.rep_type === 'to_failure' ? (
+                                <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40">
+                                  🔥 限界まで
+                                </span>
+                              ) : (
+                                <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-500/40">
+                                  🎯 回数指定
+                                </span>
+                              )}
                               <span className="text-[11px] font-bold text-zinc-400">
                                 {ex.target}
                               </span>
@@ -1341,9 +1350,20 @@ export default function App() {
                   <div className="rounded-2xl bg-[#151520] border border-zinc-800 p-4 space-y-3 shadow-lg">
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex-1 min-w-0">
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-300 text-[11px] font-extrabold">
-                          🎯 {currentExercise.target}
-                        </span>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-300 text-[11px] font-extrabold">
+                            🎯 {currentExercise.target}
+                          </span>
+                          {currentExercise.rep_type === 'to_failure' ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-600/30 text-rose-300 text-[10px] font-black border border-rose-500/50">
+                              🔥 限界まで追い込み
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-600/30 text-blue-300 text-[10px] font-black border border-blue-500/50">
+                              🎯 目標回数重視
+                            </span>
+                          )}
+                        </div>
                         <h2 className="text-lg font-black text-white mt-1 leading-snug break-words">
                           {currentExercise.name}
                         </h2>

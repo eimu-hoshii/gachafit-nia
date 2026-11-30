@@ -234,7 +234,7 @@ export const SPECIALIZED_COURSES = [
     color: 'from-amber-600/20 to-orange-600/20 border-amber-500/50 text-amber-300',
     exerciseIds: [
       'incline_shoulder_press',
-      'db_side_raise',
+      'tube_side_raise',
       'incline_rear_delt_or_high_facepull'
     ]
   },
@@ -246,7 +246,7 @@ export const SPECIALIZED_COURSES = [
     color: 'from-rose-600/20 to-pink-600/20 border-rose-500/50 text-rose-300',
     exerciseIds: [
       'incline_db_press',
-      'low_anchor_chest_fly',
+      'tube_chest_fly',
       'db_bench_press',
       'pushups_finisher'
     ]
@@ -261,7 +261,7 @@ export const SPECIALIZED_COURSES = [
       'incline_db_curl',
       'tube_pushdown',
       'db_hammer_curl',
-      'db_overhead_triceps'
+      'barbell_lying_triceps_ext'
     ]
   },
   {
@@ -287,6 +287,18 @@ export const SPECIALIZED_COURSES = [
       'barbell_bent_row',
       'barbell_close_grip_bench',
       'barbell_curl'
+    ]
+  },
+  {
+    id: 'core_lower_focus',
+    title: '下半身＆体幹コア',
+    subtitle: '大臀筋・ハム・抗回旋コア剛性',
+    badge: '3種目',
+    color: 'from-indigo-600/20 to-blue-600/20 border-indigo-500/50 text-indigo-300',
+    exerciseIds: [
+      'barbell_hip_thrust',
+      'barbell_rdl',
+      'tube_pallof_press'
     ]
   }
 ];
