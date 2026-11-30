@@ -37,12 +37,10 @@ import {
   TUBE_PRESETS,
   COMBINED_TUBE_PRESETS,
   HARDWARE_GALLERY,
-  NIA_LINES,
   SPECIALIZED_COURSES
 } from './data/hardware';
 import { soundManager } from './utils/soundAndSpeech';
 import { cloudSync } from './utils/cloudSync';
-import NiaAvatar from './components/NiaAvatar';
 import GearVisualizer from './components/GearVisualizer';
 import StatsAnalytics, { getRecoveryStatusList, detectBodyPart } from './components/StatsAnalytics';
 import { EditExerciseModal, AddExercisePickerModal } from './components/MenuCustomizerModals';
@@ -148,13 +146,12 @@ export default function App() {
 
   // ガチャモード: 'push' | 'pull' | 'all'
   const [gachaMode, setGachaMode] = useState('all');
+  // ギアフィルター: 'all'（同日混在自動防止） | 'dumbbell'（10kg） | 'barbell'（20kg） | 'bodyweight_tube'（自重・チューブ）
+  const [gearFilter, setGearFilter] = useState('all');
+  const [expandedFormId, setExpandedFormId] = useState(null);
   const [isSpinning, setIsSpinning] = useState(false);
   const [spinningPreview, setSpinningPreview] = useState([]);
   const [todaysMenu, setTodaysMenu] = useState([]);
-
-  // ニアの状態（セリフ＆表情＆モード）
-  const [niaDialogue, setNiaDialogue] = useState(NIA_LINES.boot[0]);
-  const [niaEmotion, setNiaEmotion] = useState('blush');
 
   // ワークアウト進行管理
   const [activeCourseId, setActiveCourseId] = useState(null);
@@ -219,15 +216,6 @@ export default function App() {
     });
     return map;
   }, [recoveryStatusList]);
-
-  // セリフ変更＆音声読み上げヘルパー
-  const triggerNiaLine = (line, emotion = 'serious', speakNow = true) => {
-    setNiaDialogue(line);
-    setNiaEmotion(emotion);
-    if (speakNow) {
-      soundManager.speak(line, savedState.voiceEnabled);
-    }
-  };
 
   // クラウドへ保存（Push）
   const handleCloudPush = async (overrideHistory = null, silent = false) => {
@@ -308,11 +296,6 @@ export default function App() {
       setSyncStatusMsg(
         `✅ 同期完了！全 ${Object.keys(mergedHistory).length} 日分の記録を統合しました`
       );
-      triggerNiaLine(
-        'クラウドから最新の筋トレ記録を同期したわよ！これでスマホでもPCでもサボれないわね！',
-        'smile',
-        true
-      );
     } catch (err) {
       setSyncStatusMsg(`❌ ${err.message}`);
     } finally {
@@ -368,15 +351,38 @@ export default function App() {
     reader.readAsText(file);
   };
 
-  // ガチャ抽選実行（1タップで3〜4種目をランダム選出）
+  // ガチャ抽選実行（ダンベル・バーベルの同日混在を完全防止）
   const handleRollGacha = (isReroll = false) => {
     if (isSpinning) return;
     soundManager.initAudio();
 
-    const pool =
+    // 1. カテゴリフィルタ（push / pull / all）
+    let basePool =
       gachaMode === 'all'
         ? exercisesMaster
         : exercisesMaster.filter((ex) => ex.category === gachaMode);
+
+    // 2. ギアフィルタ（同日ダンベル/バーベル混在完全防止）
+    let effectiveGear = gearFilter;
+    if (gearFilter === 'all') {
+      // おまかせ時はダンベルかバーベルのどちらか片方を主軸にランダム決定（同一日の混在を完全排除）
+      effectiveGear = Math.random() < 0.5 ? 'dumbbell' : 'barbell';
+    }
+
+    let pool = basePool;
+    if (effectiveGear === 'dumbbell') {
+      // ダンベル ＋ 自重・チューブ（バーベルは完全除外）
+      pool = basePool.filter((ex) => ex.gear_type !== 'barbell');
+    } else if (effectiveGear === 'barbell') {
+      // バーベル ＋ 自重・チューブ（ダンベルは完全除外）
+      pool = basePool.filter((ex) => ex.gear_type !== 'dumbbell');
+    } else if (effectiveGear === 'bodyweight_tube') {
+      // 自重・チューブのみ
+      pool = basePool.filter((ex) => ['bodyweight', 'tube'].includes(ex.gear_type));
+    }
+
+    // 候補が不足した場合はbasePoolへフォールバック
+    if (pool.length === 0) pool = basePool;
 
     const count = Math.min(savedState.menuCount || 4, pool.length);
 
@@ -402,11 +408,6 @@ export default function App() {
         setActualRecordsLog({});
         setIsInterval(false);
         soundManager.playGachaReveal();
-
-        const line = isReroll
-          ? NIA_LINES.gachaReady[2]
-          : NIA_LINES.gachaReady[0];
-        triggerNiaLine(line, isReroll ? 'surprise' : 'serious', true);
       }
     }, 85);
   };
@@ -430,12 +431,6 @@ export default function App() {
     setIsInterval(false);
     setWorkoutFinished(false);
     soundManager.playGachaReveal();
-
-    triggerNiaLine(
-      `【${course.title}】をセットしたわよ！${course.subtitle}、妥協せず全セットやり切りなさい！`,
-      'serious',
-      true
-    );
   };
 
   const currentExercise = todaysMenu[currentExIndex];
@@ -493,11 +488,6 @@ export default function App() {
     setTodaysMenu((prev) =>
       prev.map((ex) => (ex.id === updatedEx.id ? updatedEx : ex))
     );
-    triggerNiaLine(
-      `「${updatedEx.name}」の設定を変更したわよ！${updatedEx.sets}セット×${updatedEx.reps}、気合入れてやりなさい！`,
-      'serious',
-      true
-    );
   };
 
   // 手動メニュー編成：ピッカーで選んだ種目の追加
@@ -507,11 +497,6 @@ export default function App() {
       const newItems = pickedList.filter((item) => !existingIds.includes(item.id));
       return [...prev, ...newItems];
     });
-    triggerNiaLine(
-      `手動で${pickedList.length}種目をメニューに追加したわ！自分好みにカスタムしたなら最後までサボっちゃダメよ！`,
-      'smile',
-      true
-    );
   };
 
   // 手動メニュー編成：ゼロから作成ピッカーを開く
@@ -528,10 +513,9 @@ export default function App() {
     setIsInterval(false);
     setWorkoutFinished(false);
     setActiveTab('workout');
-    triggerNiaLine(NIA_LINES.activeSet[0], 'serious', true);
   };
 
-  // インターバルタイマーのカウントダウン処理（10秒・5秒・0秒で効果音＆バイブ＆セリフ連動）
+  // インターバルタイマーのカウントダウン処理（無音・完了時バイブレーションのみで音楽再生を保護）
   useEffect(() => {
     if (!isInterval) {
       if (timerRef.current) clearInterval(timerRef.current);
@@ -541,17 +525,9 @@ export default function App() {
     timerRef.current = setInterval(() => {
       setIntervalSecLeft((prev) => {
         const next = prev - 1;
-        if (next === 10) {
-          soundManager.playCountdownAlert(10);
-          triggerNiaLine(NIA_LINES.interval10Sec, 'surprise', true);
-        } else if (next === 5) {
-          soundManager.playCountdownAlert(5);
-          setNiaDialogue(NIA_LINES.interval5Sec);
-        } else if (next <= 3 && next > 0) {
-          soundManager.playCountdownAlert(next);
-        } else if (next <= 0) {
+        if (next <= 0) {
           clearInterval(timerRef.current);
-          soundManager.playCountdownAlert(0);
+          soundManager.playCountdownAlert(0); // 完了時バイブレーション
           handleAdvanceAfterInterval();
           return 0;
         }
@@ -571,23 +547,10 @@ export default function App() {
     if (!currentExercise) return;
 
     if (currentSet < currentExercise.sets) {
-      const nextSet = currentSet + 1;
-      setCurrentSet(nextSet);
-      const line =
-        nextSet === currentExercise.sets
-          ? `ラスト${nextSet}セット目よ！プレートと角度、ちゃんと合わせた？肘開かない！胸張る！あと3回！`
-          : `${nextSet}セット目スタート！${NIA_LINES.activeSet[0]}`;
-      triggerNiaLine(line, 'serious', true);
+      setCurrentSet((s) => s + 1);
     } else if (currentExIndex < todaysMenu.length - 1) {
-      const nextExIdx = currentExIndex + 1;
-      const nextEx = todaysMenu[nextExIdx];
-      setCurrentExIndex(nextExIdx);
+      setCurrentExIndex((idx) => idx + 1);
       setCurrentSet(1);
-      triggerNiaLine(
-        `次は「${nextEx.name}」よ！ベンチ角度は${nextEx.bench_angle}、ギアを素早くセットしなさい！`,
-        'serious',
-        true
-      );
     }
   };
 
@@ -632,11 +595,6 @@ export default function App() {
     setIntervalTotalSec(sec);
     setIntervalSecLeft(sec);
     setIsInterval(true);
-    triggerNiaLine(
-      `第${currentSet}セット完了！実績「${inputReps}回 (${inputWeight})」記録したわ！呼吸を整えなさい！`,
-      'smile',
-      true
-    );
   };
 
   // 全ワークアウト完了＆LocalStorage保存＆自動クラウド同期処理
@@ -674,8 +632,6 @@ export default function App() {
     if (isCloudConfigured) {
       handleCloudPush(nextHistory, true);
     }
-
-    triggerNiaLine(NIA_LINES.complete[0], 'blush', true);
   };
 
   // カレンダーグリッド生成
@@ -713,7 +669,7 @@ export default function App() {
                 GachaFit
               </h1>
               <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-400 border border-rose-500/30">
-                with ニア
+                PRO
               </span>
             </div>
             <p className="text-[10px] text-zinc-400 font-medium">
@@ -762,20 +718,6 @@ export default function App() {
 
       {/* メインコンテンツ領域 */}
       <main className="px-4 pt-3 space-y-4">
-        {/* ニアの常駐アバター＆ボイスバー */}
-        <NiaAvatar
-          mode={activeTab === 'workout' && isInterval ? 'chibi' : 'standing'}
-          emotion={niaEmotion}
-          dialogue={niaDialogue}
-          voiceEnabled={savedState.voiceEnabled}
-          onToggleVoice={() =>
-            setSavedState((prev) => ({ ...prev, voiceEnabled: !prev.voiceEnabled }))
-          }
-          onReplayVoice={() => soundManager.speak(niaDialogue, true)}
-          intervalRemaining={isInterval ? intervalSecLeft : null}
-          compact={activeTab !== 'home'}
-        />
-
         {/* ==================== ① ホーム（ルーレット／ガチャ画面） ==================== */}
         {activeTab === 'home' && (
           <div className="space-y-4">
@@ -805,10 +747,11 @@ export default function App() {
                 </div>
               </div>
 
+              {/* 1. 部位ターゲット選択 */}
               <div className="flex items-center justify-between">
                 <span className="text-xs font-extrabold text-zinc-300 flex items-center gap-1.5">
                   <Sliders className="w-3.5 h-3.5 text-rose-500" />
-                  1. ターゲット部位モードを選択
+                  1. ターゲット部位モード
                 </span>
                 <div className="flex items-center gap-1 bg-zinc-900 p-0.5 rounded-lg border border-zinc-800">
                   {[3, 4].map((cnt) => (
@@ -857,14 +800,14 @@ export default function App() {
                       key={m.id}
                       type="button"
                       onClick={() => setGachaMode(m.id)}
-                      className={`flex flex-col items-start p-2.5 rounded-xl border text-left transition active:scale-95 ${
+                      className={`flex flex-col items-start p-2 rounded-xl border text-left transition active:scale-95 ${
                         selected
                           ? 'bg-gradient-to-br from-rose-600/25 to-purple-700/20 border-rose-500 text-white shadow-lg shadow-rose-950/50'
                           : 'bg-zinc-900/80 border-zinc-800 text-zinc-400 hover:border-zinc-700'
                       }`}
                     >
                       <span
-                        className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded mb-1 ${
+                        className={`text-[9px] font-extrabold px-1.5 py-0.5 rounded mb-1 ${
                           selected
                             ? 'bg-rose-600 text-white'
                             : 'bg-zinc-800 text-zinc-400'
@@ -875,12 +818,54 @@ export default function App() {
                       <span className="text-xs font-black text-zinc-100">
                         {m.title}
                       </span>
-                      <span className="text-[10px] text-zinc-400 leading-tight mt-0.5">
+                      <span className="text-[9px] text-zinc-400 leading-tight mt-0.5">
                         {m.sub}
                       </span>
                     </button>
                   );
                 })}
+              </div>
+
+              {/* 2. ギア選択（ダンベル・バーベルの混在を完全防止） */}
+              <div className="pt-1 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-extrabold text-zinc-300 flex items-center gap-1.5">
+                    <Dumbbell className="w-3.5 h-3.5 text-amber-400" />
+                    2. 使用器具（ダンベル/バーベル混在防止）
+                  </span>
+                  <span className="text-[10px] text-zinc-400 font-semibold">
+                    {gearFilter === 'all' ? '同日混在なし' : '器具固定'}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {[
+                    { id: 'all', label: '🔄 おまかせ', desc: 'DB/BB同日混在を自動回避' },
+                    { id: 'dumbbell', label: '🏋️ ダンベル（10kg）', desc: 'ダンベル＋自重チューブ' },
+                    { id: 'barbell', label: '⚡ バーベル（20kg）', desc: 'バーベル＋自重チューブ' },
+                    { id: 'bodyweight_tube', label: '🧗 自重・チューブ', desc: '器具準備なしで即実行' }
+                  ].map((g) => {
+                    const isSelected = gearFilter === g.id;
+                    return (
+                      <button
+                        key={g.id}
+                        type="button"
+                        onClick={() => setGearFilter(g.id)}
+                        className={`p-2 rounded-xl border text-left transition active:scale-95 flex flex-col justify-between ${
+                          isSelected
+                            ? 'bg-amber-500/20 border-amber-500/80 text-white shadow-md'
+                            : 'bg-zinc-900/80 border-zinc-800 text-zinc-400 hover:border-zinc-700'
+                        }`}
+                      >
+                        <span className={`text-[11px] font-black ${isSelected ? 'text-amber-300' : 'text-zinc-200'}`}>
+                          {g.label}
+                        </span>
+                        <span className="text-[9px] text-zinc-400 mt-0.5 leading-tight">
+                          {g.desc}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
               <div className="pt-1 flex gap-2">
@@ -1131,6 +1116,52 @@ export default function App() {
                       <p className="mt-1.5 text-[11px] text-zinc-400">
                         🔧 {ex.setup_detail}
                       </p>
+
+                      {/* フォーム3ステップ解説アコーディオン */}
+                      {ex.form_steps && (
+                        <div className="mt-2 pt-2 border-t border-zinc-800/60" onClick={(e) => e.stopPropagation()}>
+                          <button
+                            type="button"
+                            onClick={() => setExpandedFormId(expandedFormId === ex.id ? null : ex.id)}
+                            className="w-full flex items-center justify-between text-[11px] font-bold text-amber-300 hover:text-amber-200 py-1.5 px-2.5 rounded-lg bg-amber-500/10 border border-amber-500/25 transition"
+                          >
+                            <span className="flex items-center gap-1.5">
+                              📖 フォーム3ステップ解説（セットアップ・動作・収縮）
+                            </span>
+                            <span className="text-[10px] text-zinc-400 font-semibold">
+                              {expandedFormId === ex.id ? '▲ 閉じる' : '▼ 展開する'}
+                            </span>
+                          </button>
+                          {expandedFormId === ex.id && (
+                            <div className="mt-2 p-2.5 rounded-xl bg-zinc-950/90 border border-zinc-800 space-y-2 text-xs">
+                              <div className="flex items-start gap-2">
+                                <span className="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[10px] font-black shrink-0 border border-rose-500/30">
+                                  1. 構え
+                                </span>
+                                <span className="text-zinc-300 leading-relaxed text-[11px]">
+                                  {ex.form_steps.setup}
+                                </span>
+                              </div>
+                              <div className="flex items-start gap-2">
+                                <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-black shrink-0 border border-amber-500/30">
+                                  2. 動作
+                                </span>
+                                <span className="text-zinc-300 leading-relaxed text-[11px]">
+                                  {ex.form_steps.execution}
+                                </span>
+                              </div>
+                              <div className="flex items-start gap-2">
+                                <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-black shrink-0 border border-emerald-500/30">
+                                  3. 収縮
+                                </span>
+                                <span className="text-zinc-300 leading-relaxed text-[11px]">
+                                  {ex.form_steps.contraction}
+                                </span>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   );
                 })}
@@ -1209,7 +1240,7 @@ export default function App() {
                     本日の全セット完遂！
                   </h2>
                   <p className="text-xs text-zinc-300 mt-1">
-                    カレンダーにニアの達成スタンプを刻印しました（累計 {totalDaysCount} 日達成🔥）
+                    カレンダーに達成スタンプを記録しました（累計 {totalDaysCount} 日達成🔥）
                   </p>
                 </div>
 
@@ -1348,6 +1379,41 @@ export default function App() {
                     <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 p-2.5 text-xs font-bold text-amber-200 leading-relaxed">
                       💡 フォーム極意：{currentExercise.tips}
                     </div>
+
+                    {/* 3ステップ・実践フォーム手順 */}
+                    {currentExercise.form_steps && (
+                      <div className="rounded-xl bg-zinc-950/80 border border-zinc-800 p-3 space-y-2 text-xs">
+                        <div className="text-[11px] font-black text-amber-300 flex items-center gap-1.5 pb-1 border-b border-zinc-800/80">
+                          📖 3ステップ・実践フォーム手順
+                        </div>
+                        <div className="space-y-1.5 pt-0.5">
+                          <div className="flex items-start gap-2">
+                            <span className="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[10px] font-black shrink-0 border border-rose-500/30">
+                              ① 構え
+                            </span>
+                            <span className="text-zinc-300 leading-relaxed text-[11px]">
+                              {currentExercise.form_steps.setup}
+                            </span>
+                          </div>
+                          <div className="flex items-start gap-2">
+                            <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-black shrink-0 border border-amber-500/30">
+                              ② 動作
+                            </span>
+                            <span className="text-zinc-300 leading-relaxed text-[11px]">
+                              {currentExercise.form_steps.execution}
+                            </span>
+                          </div>
+                          <div className="flex items-start gap-2">
+                            <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-black shrink-0 border border-emerald-500/30">
+                              ③ 収縮
+                            </span>
+                            <span className="text-zinc-300 leading-relaxed text-[11px]">
+                              {currentExercise.form_steps.contraction}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   {/* 現場特化：器具セッティングUIカード */}
@@ -1650,18 +1716,8 @@ export default function App() {
                       </span>
 
                       {record ? (
-                        <div className="relative w-6 h-6 rounded-full border border-rose-400 overflow-hidden shadow">
-                          <img
-                            src="./assets/nia_exp_happy.jpg"
-                            alt="済"
-                            className="w-full h-full object-cover"
-                            onError={(e) => {
-                              e.currentTarget.style.display = 'none';
-                            }}
-                          />
-                          <span className="absolute inset-0 flex items-center justify-center bg-rose-600/35 text-[8px] font-black text-white">
-                            済
-                          </span>
+                        <div className="w-6 h-6 rounded-full bg-gradient-to-br from-rose-500 to-purple-600 flex items-center justify-center shadow">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-white" />
                         </div>
                       ) : (
                         <span className="text-[9px] text-zinc-700">-</span>
@@ -1703,7 +1759,6 @@ export default function App() {
                         handleCloudPush(nextHistory, true);
                       }
                       soundManager.playWorkoutComplete();
-                      triggerNiaLine(NIA_LINES.complete[0], 'blush', true);
                     }}
                     className="text-[11px] font-extrabold px-2.5 py-1 rounded-lg bg-rose-600/20 text-rose-300 border border-rose-500/40"
                   >
