@@ -185,7 +185,7 @@ export function EditExerciseModal({
   );
 }
 
-// 種目ピッカーモーダル（手動メニュー追加・ゼロから手動編成）
+// 種目ピッカーモーダル（手動メニュー追加・ゼロから手動編成・ダンベル/バーベル混在完全防止）
 export function AddExercisePickerModal({
   isOpen,
   onClose,
@@ -197,35 +197,79 @@ export function AddExercisePickerModal({
 
   const [categoryFilter, setCategoryFilter] = useState('all'); // 'all' | 'push' | 'pull'
   const [selectedIds, setSelectedIds] = useState([]);
+  const [blockedNotice, setBlockedNotice] = useState('');
+
+  // 既存メニュー＋現在選択中すべての種目から、ダンベル/バーベルの採用状況を算出
+  const allActiveIds = useMemo(
+    () => [...alreadySelectedIds, ...selectedIds],
+    [alreadySelectedIds, selectedIds]
+  );
+
+  const activeExercises = useMemo(
+    () => exercisesMaster.filter((ex) => allActiveIds.includes(ex.id)),
+    [exercisesMaster, allActiveIds]
+  );
+
+  const hasDumbbell = useMemo(
+    () => activeExercises.some((ex) => ex.gear_type === 'dumbbell'),
+    [activeExercises]
+  );
+
+  const hasBarbell = useMemo(
+    () => activeExercises.some((ex) => ex.gear_type === 'barbell'),
+    [activeExercises]
+  );
 
   const filteredExercises = exercisesMaster.filter((ex) => {
     if (categoryFilter === 'all') return true;
     return ex.category === categoryFilter;
   });
 
-  const toggleSelect = (id) => {
-    setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]
-    );
+  const toggleSelect = (ex) => {
+    const isChosen = selectedIds.includes(ex.id);
+
+    if (isChosen) {
+      setSelectedIds((prev) => prev.filter((i) => i !== ex.id));
+      setBlockedNotice('');
+      return;
+    }
+
+    // 混在完全防止チェック
+    if (ex.gear_type === 'barbell' && hasDumbbell) {
+      setBlockedNotice(
+        `⚠️ 混在防止ブロック: ダンベル種目が含まれているため「${ex.name}（バーベル）は同日に選択できません。`
+      );
+      return;
+    }
+    if (ex.gear_type === 'dumbbell' && hasBarbell) {
+      setBlockedNotice(
+        `⚠️ 混在防止ブロック: バーベル種目が含まれているため「${ex.name}（ダンベル）は同日に選択できません。`
+      );
+      return;
+    }
+
+    setBlockedNotice('');
+    setSelectedIds((prev) => [...prev, ex.id]);
   };
 
   const handleConfirm = () => {
     const chosen = exercisesMaster.filter((ex) => selectedIds.includes(ex.id));
     onSelectExercises(chosen);
     setSelectedIds([]);
+    setBlockedNotice('');
     onClose();
   };
 
   return (
     <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-[#151520] border border-zinc-800 rounded-3xl w-full max-w-md p-5 space-y-4 shadow-2xl flex flex-col max-h-[85vh]">
+      <div className="bg-[#151520] border border-zinc-800 rounded-3xl w-full max-w-md p-5 space-y-3.5 shadow-2xl flex flex-col max-h-[88vh]">
         {/* ヘッダー */}
         <div className="flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2">
             <Dumbbell className="w-5 h-5 text-rose-500" />
             <div>
               <h3 className="text-sm font-black text-white">トレーニング種目を選択</h3>
-              <p className="text-[11px] text-zinc-400">タップしてメニューに追加したい種目を選択</p>
+              <p className="text-[11px] text-zinc-400">タップしてメニューに追加（同日DB/BB混在完全防止）</p>
             </div>
           </div>
           <button
@@ -237,12 +281,39 @@ export function AddExercisePickerModal({
           </button>
         </div>
 
+        {/* 器具モードインジケーター（混在完全防止ステータス） */}
+        <div className="p-2 rounded-xl bg-zinc-950/90 border border-zinc-800 text-[11px] shrink-0">
+          <div className="flex items-center justify-between">
+            <span className="font-bold text-zinc-300 flex items-center gap-1">
+              ⚡ 器具モード:
+            </span>
+            {hasDumbbell ? (
+              <span className="font-black px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                🏋️ ダンベル固定中（バーベル選択不可）
+              </span>
+            ) : hasBarbell ? (
+              <span className="font-black px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/40">
+                ⚡ バーベル固定中（ダンベル選択不可）
+              </span>
+            ) : (
+              <span className="font-bold px-2 py-0.5 rounded bg-zinc-900 text-zinc-400 border border-zinc-800">
+                🔄 器具フリー（選択した器具で自動固定）
+              </span>
+            )}
+          </div>
+          {blockedNotice && (
+            <div className="mt-1.5 p-1.5 rounded-lg bg-rose-950/80 border border-rose-500/50 text-rose-300 text-[10px] font-bold leading-tight animate-pulse">
+              {blockedNotice}
+            </div>
+          )}
+        </div>
+
         {/* 部位フィルター */}
         <div className="flex items-center gap-1.5 shrink-0 bg-zinc-950 p-1 rounded-xl border border-zinc-800">
           {[
             { id: 'all', label: `すべて (${exercisesMaster.length})` },
             { id: 'push', label: 'Push (胸・肩前・三頭)' },
-            { id: 'pull', label: 'Pull (背中・二頭・肩後)' }
+            { id: 'pull', label: 'Pull (背中・二頭・脚体幹)' }
           ].map((cat) => (
             <button
               key={cat.id}
@@ -265,14 +336,22 @@ export function AddExercisePickerModal({
             const isChosen = selectedIds.includes(ex.id);
             const isAlreadyInMenu = alreadySelectedIds.includes(ex.id);
 
+            // 混在ブロック判定
+            const isBlocked =
+              !isChosen &&
+              ((ex.gear_type === 'barbell' && hasDumbbell) ||
+                (ex.gear_type === 'dumbbell' && hasBarbell));
+
             return (
               <div
                 key={ex.id}
-                onClick={() => toggleSelect(ex.id)}
-                className={`p-3 rounded-2xl border text-left cursor-pointer transition flex items-center justify-between gap-3 ${
-                  isChosen
-                    ? 'bg-rose-600/20 border-rose-500 shadow-md shadow-rose-950/40'
-                    : 'bg-zinc-900/80 border-zinc-800 hover:border-zinc-700'
+                onClick={() => toggleSelect(ex)}
+                className={`p-3 rounded-2xl border text-left transition flex items-center justify-between gap-3 ${
+                  isBlocked
+                    ? 'opacity-40 bg-zinc-950/60 border-zinc-900 cursor-not-allowed'
+                    : isChosen
+                    ? 'bg-rose-600/20 border-rose-500 shadow-md shadow-rose-950/40 cursor-pointer'
+                    : 'bg-zinc-900/80 border-zinc-800 hover:border-zinc-700 cursor-pointer'
                 }`}
               >
                 <div className="flex-1 min-w-0">
@@ -286,10 +365,32 @@ export function AddExercisePickerModal({
                     >
                       {ex.category.toUpperCase()}
                     </span>
+                    <span
+                      className={`text-[9px] font-black px-1.5 py-0.2 rounded border ${
+                        ex.gear_type === 'dumbbell'
+                          ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                          : ex.gear_type === 'barbell'
+                          ? 'bg-purple-500/15 text-purple-300 border-purple-500/30'
+                          : 'bg-zinc-800 text-zinc-300 border-zinc-700'
+                      }`}
+                    >
+                      {ex.gear_type === 'dumbbell'
+                        ? '🏋️ DB'
+                        : ex.gear_type === 'barbell'
+                        ? '⚡ BB'
+                        : ex.gear_type === 'tube'
+                        ? '🎗️ チューブ'
+                        : '🧗 自重'}
+                    </span>
                     <span className="text-[10px] font-bold text-zinc-400">{ex.target}</span>
                     {isAlreadyInMenu && (
                       <span className="text-[9px] font-bold px-1 rounded bg-zinc-800 text-zinc-400">
                         追加済み
+                      </span>
+                    )}
+                    {isBlocked && (
+                      <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-rose-950 border border-rose-500/40 text-rose-400">
+                        ⚠️ 混在不可
                       </span>
                     )}
                   </div>
@@ -303,6 +404,8 @@ export function AddExercisePickerModal({
                   className={`w-6 h-6 rounded-lg border flex items-center justify-center shrink-0 transition ${
                     isChosen
                       ? 'bg-rose-600 border-rose-500 text-white'
+                      : isBlocked
+                      ? 'border-zinc-800 bg-zinc-950 text-zinc-700'
                       : 'border-zinc-700 bg-zinc-950 text-transparent'
                   }`}
                 >

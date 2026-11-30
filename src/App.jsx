@@ -656,9 +656,20 @@ export default function App() {
   }, [calendarMonth]);
 
   return (
-    <div className="min-h-screen bg-[#0B0B10] text-zinc-100 pb-24 max-w-md mx-auto relative shadow-2xl border-x border-zinc-900/80">
-      {/* トップヘッダー：アプリタイトル＆クラウド同期＆連続ストリーク表示 */}
-      <header className="sticky top-0 z-30 backdrop-blur-xl bg-[#0B0B10]/90 border-b border-zinc-800/80 px-4 py-3 flex items-center justify-between">
+    <div
+      className="min-h-screen bg-[#0B0B10] text-zinc-100 max-w-md mx-auto relative shadow-2xl border-x border-zinc-900/80"
+      style={{
+        paddingBottom: 'calc(6.5rem + env(safe-area-inset-bottom, 0px))'
+      }}
+    >
+      {/* トップヘッダー：アプリタイトル＆クラウド同期＆連続ストリーク表示（スマホ上部見切れ・ノッチ・Dynamic Island完全保護） */}
+      <header
+        className="sticky top-0 z-30 backdrop-blur-xl bg-[#0B0B10]/95 border-b border-zinc-800/80 px-4 flex items-center justify-between"
+        style={{
+          paddingTop: 'max(env(safe-area-inset-top, 0px), 14px)',
+          paddingBottom: '12px'
+        }}
+      >
         <div className="flex items-center gap-2.5">
           <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-rose-600 to-purple-700 flex items-center justify-center shadow-md shadow-rose-600/30">
             <Dumbbell className="w-5 h-5 text-white" />
@@ -1539,7 +1550,7 @@ export default function App() {
                           ⏱️ 自動インターバルタイマー稼働中
                         </span>
                         <span className="text-[11px] font-bold text-zinc-400">
-                          10秒・5秒・0秒で音＆バイブ通知
+                          完全無音・0秒時バイブ通知（音楽保護）
                         </span>
                       </div>
 
@@ -2223,8 +2234,14 @@ export default function App() {
         onSelectExercises={handleAddPickedExercises}
       />
 
-      {/* ボトムナビゲーションバー（親指1タップ操作） */}
-      <nav className="fixed bottom-0 inset-x-0 z-30 max-w-md mx-auto backdrop-blur-xl bg-[#0B0B10]/95 border-t border-zinc-800/90 px-2 py-2 grid grid-cols-5 gap-1">
+      {/* ボトムナビゲーションバー（親指1タップ操作・下部セーフエリア保護） */}
+      <nav
+        className="fixed bottom-0 inset-x-0 z-30 max-w-md mx-auto backdrop-blur-xl bg-[#0B0B10]/95 border-t border-zinc-800/90 px-2 grid grid-cols-5 gap-1"
+        style={{
+          paddingTop: '8px',
+          paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 8px)'
+        }}
+      >
         {[
           { id: 'home', label: 'ホーム/編成', icon: Sparkles },
           { id: 'workout', label: '実践トレ', icon: Dumbbell },

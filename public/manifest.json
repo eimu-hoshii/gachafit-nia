@@ -1,7 +1,7 @@
 {
-  "name": "GachaFit with ニア",
-  "short_name": "GachaFit",
-  "description": "毎日1タップで迷いなく自宅トレーニングを完遂できるガチャ式応援筋トレアプリ",
+  "name": "GachaFit Pro",
+  "short_name": "GachaFit Pro",
+  "description": "毎日1タップで迷いなく自宅トレーニングを完遂できる最適化筋トレアプリ",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -10,14 +10,21 @@
   "orientation": "portrait",
   "icons": [
     {
-      "src": "./assets/nia_exp_serious.jpg",
+      "src": "./assets/icon-192.png",
       "sizes": "192x192",
-      "type": "image/jpeg"
+      "type": "image/png",
+      "purpose": "any maskable"
     },
     {
-      "src": "./assets/nia_face_main.jpg",
+      "src": "./assets/icon-512.png",
       "sizes": "512x512",
-      "type": "image/jpeg"
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
     }
   ]
 }
