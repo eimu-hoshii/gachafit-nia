@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   X,
   Plus,
@@ -11,39 +11,66 @@ import {
   ArrowDown,
   Edit3
 } from 'lucide-react';
-import { BENCH_ANGLES } from '../data/hardware';
+import { BENCH_ANGLES, DUMBBELL_STEPS } from '../data/hardware';
 
 // 種目設定（セット数・Rep・重量・角度）の編集モーダル
 export function EditExerciseModal({
   isOpen,
   onClose,
   exercise,
+  currentWeightKg = null,
   onSave
 }) {
+  const isDumbbell = exercise?.gear_type === 'dumbbell';
+  const initialDbWeight = isDumbbell
+    ? (currentWeightKg ?? exercise?.default_weight ?? 10.5)
+    : null;
+
+  const [sets, setSets] = useState(exercise?.sets || 3);
+  const [reps, setReps] = useState(exercise?.reps || '10〜12回');
+  const [selectedDbKg, setSelectedDbKg] = useState(initialDbWeight ?? 10.5);
+  const [gearSetting, setGearSetting] = useState(
+    exercise?.gear_setting || '4WD連結バーベル 20.0kg（固定）'
+  );
+  const [benchAngle, setBenchAngle] = useState(exercise?.bench_angle || 'フラット（0°）');
+
+  // 対象種目が切り替わった時にフォーム値を同期
+  useEffect(() => {
+    if (!exercise) return;
+    setSets(exercise.sets || 3);
+    setReps(exercise.reps || '10〜12回');
+    if (exercise.gear_type === 'dumbbell') {
+      setSelectedDbKg(currentWeightKg ?? exercise.default_weight ?? 10.5);
+    }
+    setGearSetting(exercise.gear_setting || '');
+    setBenchAngle(exercise.bench_angle || 'フラット（0°）');
+  }, [exercise, currentWeightKg]);
+
   if (!isOpen || !exercise) return null;
 
-  const [sets, setSets] = useState(exercise.sets || 3);
-  const [reps, setReps] = useState(exercise.reps || '10〜12回');
-  const [gearSetting, setGearSetting] = useState(exercise.gear_setting || 'ダンベル片手 10.0kg（フル装着固定）');
-  const [benchAngle, setBenchAngle] = useState(exercise.bench_angle || 'フラット（0°）');
-
-  const repPresets = ['6〜8回', '8〜10回', '10〜12回', '12〜15回', '限界まで'];
-  const weightPresets = ['バーベル 20.0kg', 'ダンベル片手 10.0kg', '自重', '自重（チューブアシスト）', 'チューブ2本重ね'];
+  const repPresets = ['8〜10回', '8〜12回', '10〜15回', '12〜20回', '限界まで'];
+  const weightPresets = ['4WD連結バーベル 20.0kg（固定）', '自重', '自重（チューブアシスト）', 'チューブ2本重ね'];
 
   const handleSave = () => {
-    onSave({
-      ...exercise,
-      sets: Math.max(1, sets),
-      reps,
-      gear_setting: gearSetting,
-      bench_angle: benchAngle
-    });
+    const nextGearSetting = isDumbbell
+      ? `BARWING可変式ダンベル 片手 ${selectedDbKg}kg`
+      : gearSetting;
+    onSave(
+      {
+        ...exercise,
+        sets: Math.max(1, sets),
+        reps,
+        gear_setting: nextGearSetting,
+        bench_angle: benchAngle
+      },
+      isDumbbell ? selectedDbKg : null
+    );
     onClose();
   };
 
   return (
     <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-[#151520] border border-zinc-800 rounded-3xl w-full max-w-sm p-5 space-y-4 shadow-2xl">
+      <div className="bg-[#151520] border border-zinc-800 rounded-3xl w-full max-w-sm p-5 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Edit3 className="w-5 h-5 text-rose-500" />
@@ -96,7 +123,7 @@ export function EditExerciseModal({
             value={reps}
             onChange={(e) => setReps(e.target.value)}
             className="w-full text-xs font-bold bg-zinc-900 border border-zinc-700 text-white rounded-xl px-3 py-2.5 focus:outline-none focus:border-rose-500"
-            placeholder="例: 10〜12回"
+            placeholder="例: 8〜12回"
           />
           <div className="flex items-center gap-1.5 flex-wrap pt-1">
             {repPresets.map((preset) => (
@@ -116,32 +143,66 @@ export function EditExerciseModal({
           </div>
         </div>
 
-        {/* 重量・負荷設定 */}
+        {/* 重量・負荷設定（ダンベル種目は15ステップ選択・個別保持） */}
         <div className="space-y-1.5">
-          <label className="text-xs font-bold text-zinc-300">使用重量・ギア設定</label>
-          <input
-            type="text"
-            value={gearSetting}
-            onChange={(e) => setGearSetting(e.target.value)}
-            className="w-full text-xs font-bold bg-zinc-900 border border-zinc-700 text-white rounded-xl px-3 py-2.5 focus:outline-none focus:border-rose-500"
-            placeholder="例: ダンベル片手 10.0kg"
-          />
-          <div className="flex items-center gap-1.5 flex-wrap pt-1">
-            {weightPresets.map((preset) => (
-              <button
-                key={preset}
-                type="button"
-                onClick={() => setGearSetting(preset)}
-                className={`text-[10px] font-bold px-2 py-0.5 rounded-md border transition ${
-                  gearSetting.includes(preset)
-                    ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
-                    : 'bg-zinc-900 text-zinc-400 border-zinc-800 hover:text-zinc-200'
-                }`}
-              >
-                {preset}
-              </button>
-            ))}
+          <div className="flex items-center justify-between">
+            <label className="text-xs font-bold text-zinc-300">
+              {isDumbbell ? 'BARWING 重量ステップ選択（片手・個別保存）' : '使用重量・ギア設定'}
+            </label>
+            {isDumbbell && (
+              <span className="text-xs font-black text-amber-300">
+                {selectedDbKg}kg
+              </span>
+            )}
           </div>
+
+          {isDumbbell ? (
+            <div className="grid grid-cols-5 gap-1.5 bg-zinc-950 p-2 rounded-xl border border-zinc-800">
+              {DUMBBELL_STEPS.map((kg) => {
+                const active = selectedDbKg === kg;
+                return (
+                  <button
+                    key={kg}
+                    type="button"
+                    onClick={() => setSelectedDbKg(kg)}
+                    className={`py-2 rounded-lg text-xs font-black border transition active:scale-95 ${
+                      active
+                        ? 'bg-amber-500 text-zinc-950 border-amber-300 shadow-md shadow-amber-500/30'
+                        : 'bg-zinc-900 text-zinc-300 border-zinc-800 hover:border-zinc-600'
+                    }`}
+                  >
+                    {kg}
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <>
+              <input
+                type="text"
+                value={gearSetting}
+                onChange={(e) => setGearSetting(e.target.value)}
+                className="w-full text-xs font-bold bg-zinc-900 border border-zinc-700 text-white rounded-xl px-3 py-2.5 focus:outline-none focus:border-rose-500"
+                placeholder="例: 4WD連結バーベル 20.0kg（固定）"
+              />
+              <div className="flex items-center gap-1.5 flex-wrap pt-1">
+                {weightPresets.map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setGearSetting(preset)}
+                    className={`text-[10px] font-bold px-2 py-0.5 rounded-md border transition ${
+                      gearSetting.includes(preset)
+                        ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                        : 'bg-zinc-900 text-zinc-400 border-zinc-800 hover:text-zinc-200'
+                    }`}
+                  >
+                    {preset}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
         </div>
 
         {/* ベンチ角度 */}
@@ -153,7 +214,8 @@ export function EditExerciseModal({
             className="w-full text-xs font-bold bg-zinc-900 border border-zinc-700 text-white rounded-xl px-3 py-2.5 focus:outline-none focus:border-rose-500"
           >
             <option value="フラット（0°）">フラット（0°）</option>
-            <option value="デクライン（またはヒップリフト）">デクライン（またはヒップリフト）</option>
+            <option value="フラット（片手・片膝乗せ）">フラット（片手・片膝乗せ）</option>
+            <option value="フラット（上背部預け）">フラット（上背部預け）</option>
             <option value="インクライン 30°〜45°">インクライン（30°〜45°）</option>
             <option value="インクライン 45°〜60°">インクライン（45°〜60°）</option>
             <option value="直角寄り（75°〜80°）">直角寄り（75°〜80°）</option>

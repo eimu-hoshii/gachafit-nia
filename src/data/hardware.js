@@ -1,55 +1,31 @@
-// 保有ハードウェア・プリセット仕様（4WDダンベル / Readaeerチューブ / アイリスプラザベンチ / Wolfyok 7in1懸垂スタンド）
+// 保有ハードウェア・プリセット仕様（BARWING 可変式ダンベル24kg×2 / 4WD 連結バーベル20kg固定 / Readaeerチューブ / アイリスプラザベンチ / Wolfyok 7in1懸垂スタンド）
 
+// BARWING 可変式ダンベル（片手あたり全15段階ステップ / kg）
+export const DUMBBELL_STEPS = [
+  2.5, 3.5, 5, 6, 7, 8, 9.5, 10.5, 11.5, 13.5, 16, 18.5, 20.5, 23, 24
+];
+
+// ダブルプログレッション進行ルール（各種目詳細に表示）
+export const PROGRESSION_RULE_TEXT =
+  '回数レンジの上限を全セット達成できたら、次回は重量を1ステップ上げる';
+
+// BARWING 15段階ダイヤル式ダンベルの段階別メタデータ
 export const DUMBBELL_PRESETS = [
-  {
-    weight: '3.0kg',
-    label: '約3.0kg',
-    platesPerSide: ['1.25kg'],
-    formula: 'シャフト(0.5kg) + 1.25kg×2（各側1枚）',
-    color: 'from-sky-500 to-cyan-500'
-  },
-  {
-    weight: '3.5kg',
-    label: '約3.5kg',
-    platesPerSide: ['1.5kg'],
-    formula: 'シャフト(0.5kg) + 1.5kg×2（各側1枚）',
-    color: 'from-cyan-500 to-teal-500'
-  },
-  {
-    weight: '4.5kg',
-    label: '約4.5kg',
-    platesPerSide: ['2.0kg'],
-    formula: 'シャフト(0.5kg) + 2.0kg×2（各側1枚）',
-    color: 'from-emerald-500 to-green-500'
-  },
-  {
-    weight: '6.0kg',
-    label: '約6.0kg',
-    platesPerSide: ['1.25kg', '1.5kg'],
-    formula: 'シャフト(0.5kg) + (1.25kg + 1.5kg)×各2',
-    color: 'from-amber-500 to-orange-500'
-  },
-  {
-    weight: '7.0kg',
-    label: '約7.0kg',
-    platesPerSide: ['1.25kg', '2.0kg'],
-    formula: 'シャフト(0.5kg) + (1.25kg + 2.0kg)×各2',
-    color: 'from-orange-500 to-red-500'
-  },
-  {
-    weight: '7.5kg',
-    label: '約7.5kg',
-    platesPerSide: ['1.5kg', '2.0kg'],
-    formula: 'シャフト(0.5kg) + (1.5kg + 2.0kg)×各2',
-    color: 'from-rose-500 to-pink-600'
-  },
-  {
-    weight: '10.0kg',
-    label: '約10.0kg (MAX)',
-    platesPerSide: ['1.25kg', '1.5kg', '2.0kg'],
-    formula: 'シャフト(0.5kg) + (1.25 + 1.5 + 2.0kg)×各2 フル装着',
-    color: 'from-rose-600 via-red-600 to-purple-600'
-  }
+  { step: 1, kg: 2.5, weight: '2.5kg', label: '2.5kg', bothHands: '両手 5.0kg', usage: 'ウォームアップ・リハビリ', color: 'from-sky-500 to-cyan-500' },
+  { step: 2, kg: 3.5, weight: '3.5kg', label: '3.5kg', bothHands: '両手 7.0kg', usage: '軽負荷アイソレーション', color: 'from-sky-500 to-cyan-500' },
+  { step: 3, kg: 5, weight: '5kg', label: '5kg', bothHands: '両手 10.0kg', usage: 'リア・肩の丁寧な追い込み', color: 'from-cyan-500 to-teal-500' },
+  { step: 4, kg: 6, weight: '6kg', label: '6kg', bothHands: '両手 12.0kg', usage: 'サイドレイズ初期値', color: 'from-cyan-500 to-teal-500' },
+  { step: 5, kg: 7, weight: '7kg', label: '7kg', bothHands: '両手 14.0kg', usage: 'サイドレイズ中級・二頭', color: 'from-teal-500 to-emerald-500' },
+  { step: 6, kg: 8, weight: '8kg', label: '8kg', bothHands: '両手 16.0kg', usage: 'インクラインカール初期値', color: 'from-emerald-500 to-green-500' },
+  { step: 7, kg: 9.5, weight: '9.5kg', label: '9.5kg', bothHands: '両手 19.0kg', usage: 'ライイングエクステンション初期値', color: 'from-emerald-500 to-green-500' },
+  { step: 8, kg: 10.5, weight: '10.5kg', label: '10.5kg', bothHands: '両手 21.0kg', usage: 'ショルダープレス・フライ初期値', color: 'from-amber-500 to-orange-500' },
+  { step: 9, kg: 11.5, weight: '11.5kg', label: '11.5kg', bothHands: '両手 23.0kg', usage: 'インクラインプレス初期値', color: 'from-amber-500 to-orange-500' },
+  { step: 10, kg: 13.5, weight: '13.5kg', label: '13.5kg', bothHands: '両手 27.0kg', usage: '中強度プレス・ローイング', color: 'from-orange-500 to-red-500' },
+  { step: 11, kg: 16, weight: '16kg', label: '16kg', bothHands: '両手 32.0kg', usage: 'ダンベルベンチプレス初期値', color: 'from-orange-500 to-red-500' },
+  { step: 12, kg: 18.5, weight: '18.5kg', label: '18.5kg', bothHands: '両手 37.0kg', usage: 'ベンチプレス目標・高負荷プレス', color: 'from-rose-500 to-pink-600' },
+  { step: 13, kg: 20.5, weight: '20.5kg', label: '20.5kg', bothHands: '両手 41.0kg', usage: 'ワンハンドロー初期値', color: 'from-rose-500 to-pink-600' },
+  { step: 14, kg: 23, weight: '23kg', label: '23kg', bothHands: '両手 46.0kg', usage: 'ダンベルRDL初期値', color: 'from-rose-600 via-red-600 to-purple-600' },
+  { step: 15, kg: 24, weight: '24kg', label: '24kg (MAX)', bothHands: '両手 48.0kg', usage: '最大負荷（RDL・ワンハンドロー）', color: 'from-rose-600 via-red-600 to-purple-600' }
 ];
 
 export const TUBE_PRESETS = [
@@ -59,7 +35,7 @@ export const TUBE_PRESETS = [
     name: '黄',
     lbs: '10 LBS',
     kg: '4.6 kg',
-    usage: '肩リア・ウォーミングアップ',
+    usage: '肩リア・ステップ間の微調整',
     badgeClass: 'bg-yellow-500/20 text-yellow-300 border-yellow-400/50',
     dotClass: 'bg-yellow-400'
   },
@@ -69,7 +45,7 @@ export const TUBE_PRESETS = [
     name: '赤',
     lbs: '20 LBS',
     kg: '9.0 kg',
-    usage: 'フェイスプル・サイドレイズ補助',
+    usage: 'フェイスプル・サイドレイズ・パロフプレス',
     badgeClass: 'bg-red-500/20 text-red-300 border-red-400/50',
     dotClass: 'bg-red-500'
   },
@@ -79,7 +55,7 @@ export const TUBE_PRESETS = [
     name: '青',
     lbs: '30 LBS',
     kg: '13.6 kg',
-    usage: 'チェストフライ・アームカール',
+    usage: 'チェストフライ・パロフプレス高負荷',
     badgeClass: 'bg-blue-500/20 text-blue-300 border-blue-400/50',
     dotClass: 'bg-blue-500'
   },
@@ -99,7 +75,7 @@ export const TUBE_PRESETS = [
     name: '黒',
     lbs: '50 LBS',
     kg: '22.8 kg',
-    usage: '高強度コンパウンド・2本連結可',
+    usage: '懸垂アシスト・高強度2本連結可',
     badgeClass: 'bg-zinc-700/60 text-zinc-100 border-zinc-400/60',
     dotClass: 'bg-zinc-900 ring-2 ring-zinc-300'
   }
@@ -133,7 +109,7 @@ export const COMBINED_TUBE_PRESETS = [
     emoji: '🔵+🔴',
     lbs: '50 LBS',
     kg: '約22.6 kg',
-    usage: '中高強度フライ / 上部フェイスプル / アームカール'
+    usage: '中高強度フライ / 上部フェイスプル'
   },
   {
     name: '赤 + 黄',
@@ -148,31 +124,37 @@ export const BENCH_ANGLES = [
   {
     angle: 0,
     name: 'フラット（0°）',
-    usage: '通常プレス、フライ'
+    usage: 'ベンチプレス、フライ、ライイングエクステンション'
   },
   {
     angle: 38,
     name: 'インクライン低（30°〜45°）',
-    usage: '大胸筋上部、インクラインカール'
+    usage: 'インクラインプレス、インクラインカール'
   },
   {
     angle: 78,
     name: '直角寄り（75°〜80°）',
-    usage: 'ショルダープレス'
+    usage: 'ダンベルショルダープレス'
   }
 ];
 
 export const HARDWARE_GALLERY = [
   {
-    id: 'dumbbell',
-    title: '4WD 可変式ダンベル（片手10kgフル装着固定）',
-    sub: 'シャフト0.5kg + 1.25kg×2 + 1.5kg×2 + 2.0kg×2（付替え不要！）',
+    id: 'barwing_dumbbell',
+    title: 'BARWING 可変式ダンベル（2.5〜24kg × 2）',
+    sub: '片手で瞬時に切替できる15段階ダイヤル式メイン機材（2.5〜24kg）',
+    image: './assets/gear_barwing_dumbbell.png'
+  },
+  {
+    id: 'barbell',
+    title: '4WD 連結バーベル（総重量20.0kg固定）',
+    sub: '旧4WDダンベルを連結バーで固定運用（ヒップスラスト専任＆サブ種目）',
     image: './assets/gear_dumbbell.jpg'
   },
   {
     id: 'tubes',
     title: 'Readaeer レジスタンスチューブ 5段階（2本重ね対応）',
-    sub: '黄(4.6kg)・赤(9.0kg)・青(13.6kg)・緑(18.2kg)・黒(22.8kg) / 2本連結で最大41kg超',
+    sub: '黄(4.6kg)〜黒(22.8kg) / ステップ間の微調整・2本連結で最大41kg超',
     image: './assets/gear_tubes.jpg'
   },
   {
@@ -186,119 +168,85 @@ export const HARDWARE_GALLERY = [
     title: 'Wolfyok fitness 7in1 懸垂スタンド',
     sub: '上部チンニングバー(足掛けチューブアシスト対応) / 中段ディップスバー / チューブ固定支柱',
     image: './assets/gear_tower.jpg'
-  },
-  {
-    id: 'barbell',
-    title: 'バーベル（20.0kg固定）',
-    sub: 'シャフト＋プレート 20kg固定（OHP / ベントロー / アームカール / ナローベンチ / RDL）',
-    image: './assets/gear_barbell.jpg'
   }
 ];
 
-// ニアのキャラクターセリフプリセット
-export const NIA_LINES = {
-  boot: [
-    '来たわね。…べ、別に待ってないし。サッサと今日のメニュー回して追い込むわよ！',
-    '遅い！筋肉が待ちくたびれて泣いてるわよ。ほら、1タップでガチャ回しなさい！',
-    'ダンベルは10kg固定だから迷わず即セット完了よ！サボる言い訳はナシよ！'
-  ],
-  gachaReady: [
-    '器具のセットはできた？ダンベルは10kg固定、チューブは2本重ねで一瞬よ！',
-    '今日の厳選メニューよ。プレート付け替えの手間ゼロでテンポよく追い込みなさい！',
-    'ワイド懸垂が0回でも気にしないの！バーに黒チューブ掛けて足を乗せなさい、羽が生えたみたいに上がるわよ！'
-  ],
-  activeSet: [
-    '肘開かない！胸張る！反動使わずターゲットに負荷乗せなさい！あと3回！',
-    'チューブのテンション緩めない！トップで1秒絞り切る！',
-    'いい軌道よ…って、まだ気を抜くんじゃないわよ！最後の一押し！'
-  ],
-  intervalStart: [
-    'ちょっと、肩落ちてる！深呼吸！水飲んだら次構えなさい！',
-    'インターバル開始！ダラダラスマホ見ないの！呼吸を整えなさい！'
-  ],
-  interval10Sec: 'ちょっと、肩落ちてる！深呼吸！残り10秒…水飲んだら次構えなさい！',
-  interval5Sec: '残り5秒！グリップ握って、フォームに入る準備しなさい！',
-  complete: [
-    '全セット終了！…ま、今日のフォームは合格点あげてもいいかもね。明日もやりなさいよ？',
-    'お、お疲れ様…。最後までやり切るなんて、少しは見直してあげたわよ。プロテイン飲みなさいよね！'
-  ]
-};
-
-// 部位集中特化コース（資料ベース厳選プリセット）
+// 部位集中特化コース（可変式ダンベル24kg導入・厳選プリセット）
 export const SPECIALIZED_COURSES = [
-  {
-    id: 'shoulder_focus',
-    title: '肩集中フォーカス',
-    subtitle: '三角筋前・中・後を全方位攻略',
-    badge: '3種目',
-    color: 'from-amber-600/20 to-orange-600/20 border-amber-500/50 text-amber-300',
-    exerciseIds: [
-      'incline_shoulder_press',
-      'tube_side_raise',
-      'incline_rear_delt_or_high_facepull'
-    ]
-  },
   {
     id: 'chest_focus',
     title: '胸集中フォーカス',
-    subtitle: '上部・外側ストレッチ・自重追い込み',
+    subtitle: 'DBプレス16kg主軸・上部・フライ・自重仕上げ',
     badge: '4種目',
     color: 'from-rose-600/20 to-pink-600/20 border-rose-500/50 text-rose-300',
     exerciseIds: [
-      'incline_db_press',
-      'tube_chest_fly',
       'db_bench_press',
+      'incline_db_press',
+      'db_chest_fly',
       'pushups_finisher'
-    ]
-  },
-  {
-    id: 'arms_focus',
-    title: '腕集中パンプ',
-    subtitle: '二頭（力こぶ）＆三頭（二の腕裏）',
-    badge: '4種目',
-    color: 'from-violet-600/20 to-purple-600/20 border-violet-500/50 text-violet-300',
-    exerciseIds: [
-      'incline_db_curl',
-      'tube_pushdown',
-      'db_hammer_curl',
-      'barbell_lying_triceps_ext'
     ]
   },
   {
     id: 'back_focus',
     title: '背中・引く力強化',
-    subtitle: '逆三角形の広背筋＆厚み',
-    badge: '3種目',
+    subtitle: 'ワンハンドロー20.5kg主軸＆懸垂ビルド',
+    badge: '4種目',
     color: 'from-sky-600/20 to-cyan-600/20 border-sky-500/50 text-sky-300',
     exerciseIds: [
+      'one_hand_db_row',
       'pullup_wide',
       'inverted_row_or_chest_supported',
       'chinup_close'
     ]
   },
   {
-    id: 'barbell_beast',
-    title: 'バーベル王道ビルド',
-    subtitle: '20kg固定バーベルで全身高強度ビルド',
-    badge: '4種目',
-    color: 'from-emerald-600/20 to-teal-600/20 border-emerald-500/50 text-emerald-300',
+    id: 'shoulder_focus',
+    title: '肩集中フォーカス',
+    subtitle: '三角筋前・中・後をDB＆チューブで全方位攻略',
+    badge: '3種目',
+    color: 'from-amber-600/20 to-orange-600/20 border-amber-500/50 text-amber-300',
     exerciseIds: [
-      'barbell_ohp',
-      'barbell_bent_row',
-      'barbell_close_grip_bench',
-      'barbell_curl'
+      'incline_shoulder_press',
+      'db_side_raise',
+      'incline_rear_delt_or_high_facepull'
+    ]
+  },
+  {
+    id: 'arms_focus',
+    title: '腕集中パンプ',
+    subtitle: '二頭8kgストレッチ＆三頭9.5kg本命ライイング',
+    badge: '4種目',
+    color: 'from-violet-600/20 to-purple-600/20 border-violet-500/50 text-violet-300',
+    exerciseIds: [
+      'incline_db_curl',
+      'db_lying_triceps_ext',
+      'db_hammer_curl',
+      'tube_pushdown'
     ]
   },
   {
     id: 'core_lower_focus',
     title: '下半身＆体幹コア',
-    subtitle: '大臀筋・ハム・抗回旋コア剛性',
+    subtitle: 'DB-RDL合計46kg・BBヒップスラスト・パロフプレス',
     badge: '3種目',
     color: 'from-indigo-600/20 to-blue-600/20 border-indigo-500/50 text-indigo-300',
     exerciseIds: [
+      'db_rdl',
       'barbell_hip_thrust',
-      'barbell_rdl',
       'tube_pallof_press'
+    ]
+  },
+  {
+    id: 'barbell_beast',
+    title: 'バーベル20kg固定コース',
+    subtitle: '4WD連結20kg固定でテンポよく回すサブ構成',
+    badge: '4種目',
+    color: 'from-emerald-600/20 to-teal-600/20 border-emerald-500/50 text-emerald-300',
+    exerciseIds: [
+      'barbell_hip_thrust',
+      'barbell_ohp',
+      'barbell_bent_row',
+      'barbell_curl'
     ]
   }
 ];

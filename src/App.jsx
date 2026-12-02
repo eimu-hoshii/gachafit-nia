@@ -33,11 +33,13 @@ import {
 import defaultExercises from './data/exercises.json';
 import { INITIAL_PAST_HISTORY } from './data/pastHistory';
 import {
+  DUMBBELL_STEPS,
   DUMBBELL_PRESETS,
   TUBE_PRESETS,
   COMBINED_TUBE_PRESETS,
   HARDWARE_GALLERY,
-  SPECIALIZED_COURSES
+  SPECIALIZED_COURSES,
+  PROGRESSION_RULE_TEXT
 } from './data/hardware';
 import { soundManager } from './utils/soundAndSpeech';
 import { cloudSync } from './utils/cloudSync';
@@ -104,7 +106,8 @@ export default function App() {
           lastSyncedAt: source.lastSyncedAt || null,
           voiceEnabled: source.voiceEnabled !== undefined ? source.voiceEnabled : true,
           menuCount: source.menuCount || 4,
-          customExercises: null, // 最新の10kg固定＆チューブ2本＆懸垂アシスト版を即時適用
+          customExercises: null, // 最新のBARWING 24kg可変式＆20kgバーベル固定版を即時適用
+          exerciseWeights: source.exerciseWeights || {}, // ダンベル種目ごとの個別保持重量（初期値で上書きしない）
           history: { ...INITIAL_PAST_HISTORY, ...(source.history || {}) }
         };
       }
@@ -116,6 +119,7 @@ export default function App() {
       voiceEnabled: true,
       menuCount: 4,
       customExercises: null,
+      exerciseWeights: {},
       syncProvider: 'gist',
       githubToken: '',
       gistId: '57407a144f486faa900e00818e389a0b',
@@ -140,6 +144,47 @@ export default function App() {
     }
     return defaultExercises;
   }, [savedState.customExercises]);
+
+  // ダンベル種目の実効重量（ユーザー変更済みの個別保持値を最優先し、未設定時のみ初期値を使用）
+  const getEffectiveDbWeight = (ex) => {
+    if (!ex || ex.gear_type !== 'dumbbell') return null;
+    const stored = savedState.exerciseWeights?.[ex.id];
+    if (typeof stored === 'number' && DUMBBELL_STEPS.includes(stored)) {
+      return stored;
+    }
+    if (typeof ex.default_weight === 'number' && DUMBBELL_STEPS.includes(ex.default_weight)) {
+      return ex.default_weight;
+    }
+    return 10.5;
+  };
+
+  // 表示用のギア設定文字列（ダンベル種目は個別保持重量をリアルタイム反映）
+  const getDisplayGearSetting = (ex) => {
+    if (!ex) return '';
+    if (ex.gear_type === 'dumbbell') {
+      return `BARWING可変式ダンベル 片手 ${getEffectiveDbWeight(ex)}kg`;
+    }
+    return ex.gear_setting;
+  };
+
+  // ダンベル種目の個別保持重量を更新・永続保存
+  const handleUpdateExerciseWeight = (exId, newKg) => {
+    if (!exId || !DUMBBELL_STEPS.includes(newKg)) return;
+    setSavedState((prev) => ({
+      ...prev,
+      exerciseWeights: {
+        ...(prev.exerciseWeights || {}),
+        [exId]: newKg
+      }
+    }));
+    setTodaysMenu((prev) =>
+      prev.map((item) =>
+        item.id === exId && item.gear_type === 'dumbbell'
+          ? { ...item, gear_setting: `BARWING可変式ダンベル 片手 ${newKg}kg` }
+          : item
+      )
+    );
+  };
 
   // ナビゲーションタブ: 'home' | 'workout' | 'calendar' | 'gear'
   const [activeTab, setActiveTab] = useState('home');
@@ -223,6 +268,7 @@ export default function App() {
     const payload = {
       history: targetHistory,
       customExercises: savedState.customExercises,
+      exerciseWeights: savedState.exerciseWeights || {},
       menuCount: savedState.menuCount
     };
 
@@ -290,6 +336,10 @@ export default function App() {
         ...prev,
         history: mergedHistory,
         customExercises: remoteData.customExercises || prev.customExercises,
+        exerciseWeights: {
+          ...(prev.exerciseWeights || {}),
+          ...(remoteData.exerciseWeights || {})
+        },
         lastSyncedAt: new Date().toISOString()
       }));
 
@@ -309,7 +359,8 @@ export default function App() {
       {
         exportedAt: new Date().toISOString(),
         history: savedState.history,
-        customExercises: savedState.customExercises
+        customExercises: savedState.customExercises,
+        exerciseWeights: savedState.exerciseWeights || {}
       },
       null,
       2
@@ -339,7 +390,11 @@ export default function App() {
         setSavedState((prev) => ({
           ...prev,
           history: mergedHistory,
-          customExercises: parsed.customExercises || prev.customExercises
+          customExercises: parsed.customExercises || prev.customExercises,
+          exerciseWeights: {
+            ...(prev.exerciseWeights || {}),
+            ...(parsed.exerciseWeights || {})
+          }
         }));
         setSyncStatusMsg(
           `✅ ファイルから全 ${Object.keys(mergedHistory).length} 日分の履歴を統合しました`
@@ -351,7 +406,32 @@ export default function App() {
     reader.readAsText(file);
   };
 
-  // ガチャ抽選実行（ダンベル・バーベルの同日混在を完全防止）
+  // 優先度付きランダム抽選（ダンベル主軸・バーベルサブ種目の出現優先度を低く調整）
+  const pickWeightedExercises = (pool, count) => {
+    const remaining = [...pool];
+    const picked = [];
+    while (picked.length < count && remaining.length > 0) {
+      const weights = remaining.map((ex) => {
+        if (ex.gacha_priority === 'sub') return 0.35;
+        if (ex.gear_type === 'dumbbell') return 1.25;
+        return 1.0;
+      });
+      const total = weights.reduce((a, b) => a + b, 0);
+      let r = Math.random() * total;
+      let chosenIdx = 0;
+      for (let i = 0; i < weights.length; i++) {
+        r -= weights[i];
+        if (r <= 0) {
+          chosenIdx = i;
+          break;
+        }
+      }
+      picked.push(remaining.splice(chosenIdx, 1)[0]);
+    }
+    return picked;
+  };
+
+  // ガチャ抽選実行（ダンベル主軸・バーベル優先度下げ＆同日混在を完全防止）
   const handleRollGacha = (isReroll = false) => {
     if (isSpinning) return;
     soundManager.initAudio();
@@ -362,11 +442,11 @@ export default function App() {
         ? exercisesMaster
         : exercisesMaster.filter((ex) => ex.category === gachaMode);
 
-    // 2. ギアフィルタ（同日ダンベル/バーベル混在完全防止）
+    // 2. ギアフィルタ（同日ダンベル/バーベル混在完全防止・おまかせ時はダンベル優先）
     let effectiveGear = gearFilter;
     if (gearFilter === 'all') {
-      // おまかせ時はダンベルかバーベルのどちらか片方を主軸にランダム決定（同一日の混在を完全排除）
-      effectiveGear = Math.random() < 0.5 ? 'dumbbell' : 'barbell';
+      // メイン機材のBARWING可変式ダンベルを優先（80%ダンベル / 20%バーベル）
+      effectiveGear = Math.random() < 0.8 ? 'dumbbell' : 'barbell';
     }
 
     let pool = basePool;
@@ -393,12 +473,12 @@ export default function App() {
     const spinInterval = setInterval(() => {
       tick += 1;
       soundManager.playGachaTick(tick);
-      const shuffled = [...pool].sort(() => Math.random() - 0.5).slice(0, count);
+      const shuffled = pickWeightedExercises(pool, count);
       setSpinningPreview(shuffled);
 
       if (tick >= 8) {
         clearInterval(spinInterval);
-        const finalPicked = [...pool].sort(() => Math.random() - 0.5).slice(0, count);
+        const finalPicked = pickWeightedExercises(pool, count);
         setTodaysMenu(finalPicked);
         setActiveCourseId(null);
         setIsSpinning(false);
@@ -435,7 +515,7 @@ export default function App() {
 
   const currentExercise = todaysMenu[currentExIndex];
 
-  // 種目またはセット切り替え時に、目標回数やギア設定から実績入力の初期値を自動設定
+  // 種目またはセット切り替え時に、目標回数や個別保持重量から実績入力の初期値を自動設定
   useEffect(() => {
     if (!currentExercise) return;
     const existing = actualRecordsLog[currentExercise.id]?.find((r) => r.set === currentSet);
@@ -450,14 +530,14 @@ export default function App() {
       } else {
         const repMatch = currentExercise.reps?.match(/\d+/);
         setInputReps(repMatch ? parseInt(repMatch[0], 10) : 10);
-        let defaultW = '10.0kg';
-        if (currentExercise.gear_setting?.includes('20.0kg') || currentExercise.gear_setting?.includes('20kg')) {
+        let defaultW = '10.5kg';
+        if (currentExercise.gear_type === 'dumbbell') {
+          defaultW = `${getEffectiveDbWeight(currentExercise)}kg`;
+        } else if (currentExercise.gear_type === 'barbell' || currentExercise.gear_setting?.includes('20.0kg') || currentExercise.gear_setting?.includes('20kg')) {
           defaultW = '20.0kg';
-        } else if (currentExercise.gear_setting?.includes('10.0kg') || currentExercise.gear_setting?.includes('10kg')) {
-          defaultW = '10.0kg';
-        } else if (currentExercise.gear_setting?.includes('自重')) {
+        } else if (currentExercise.gear_type === 'bodyweight' || currentExercise.gear_setting?.includes('自重')) {
           defaultW = '自重';
-        } else if (currentExercise.gear_setting?.includes('チューブ')) {
+        } else if (currentExercise.gear_type === 'tube' || currentExercise.gear_setting?.includes('チューブ')) {
           defaultW = 'チューブ';
         }
         setInputWeight(defaultW);
@@ -483,8 +563,11 @@ export default function App() {
     });
   };
 
-  // 手動メニュー編成：種目設定の更新保存
-  const handleSaveEditedExercise = (updatedEx) => {
+  // 手動メニュー編成：種目設定の更新保存（ダンベル重量変更時は個別保持へ永続化）
+  const handleSaveEditedExercise = (updatedEx, selectedDbKg = null) => {
+    if (selectedDbKg != null && updatedEx.gear_type === 'dumbbell') {
+      handleUpdateExerciseWeight(updatedEx.id, selectedDbKg);
+    }
     setTodaysMenu((prev) =>
       prev.map((ex) => (ex.id === updatedEx.id ? updatedEx : ex))
     );
@@ -850,9 +933,9 @@ export default function App() {
                 </div>
                 <div className="grid grid-cols-2 gap-1.5">
                   {[
-                    { id: 'all', label: '🔄 おまかせ', desc: 'DB/BB同日混在を自動回避' },
-                    { id: 'dumbbell', label: '🏋️ ダンベル（10kg）', desc: 'ダンベル＋自重チューブ' },
-                    { id: 'barbell', label: '⚡ バーベル（20kg）', desc: 'バーベル＋自重チューブ' },
+                    { id: 'all', label: '🔄 おまかせ', desc: 'DB優先・同日混在を自動回避' },
+                    { id: 'dumbbell', label: '🏋️ ダンベル（2.5〜24kg）', desc: 'BARWING可変式＋自重チューブ' },
+                    { id: 'barbell', label: '⚡ バーベル（20kg固定）', desc: '4WD連結＋自重チューブ' },
                     { id: 'bodyweight_tube', label: '🧗 自重・チューブ', desc: '器具準備なしで即実行' }
                   ].map((g) => {
                     const isSelected = gearFilter === g.id;
@@ -1086,7 +1169,7 @@ export default function App() {
                             📐 {ex.bench_angle}
                           </span>
                           <span className="px-2 py-0.5 rounded-md bg-zinc-900 border border-zinc-700 text-zinc-200 font-bold">
-                            🏋️ {ex.gear_setting}
+                            🏋️ {getDisplayGearSetting(ex)}
                           </span>
                         </div>
 
@@ -1178,6 +1261,10 @@ export default function App() {
                                   {ex.form_steps.contraction}
                                 </span>
                               </div>
+                              <div className="mt-1.5 pt-2 border-t border-zinc-800/80 flex items-start gap-1.5 text-[11px] font-bold text-sky-300">
+                                <span className="shrink-0">📈 進行目安:</span>
+                                <span className="leading-relaxed">{PROGRESSION_RULE_TEXT}</span>
+                              </div>
                             </div>
                           )}
                         </div>
@@ -1213,7 +1300,7 @@ export default function App() {
                   「ガチャ生成」または「手動編成」でメニューをセット！
                 </p>
                 <p className="text-[11px] text-zinc-500 leading-relaxed">
-                  保有器具（4WD 10kgダンベル・Readaeer 5色チューブ・インクラインベンチ・7in1懸垂スタンド）と過去のトレーニング実績に完全最適化。自由に追加・削除・編集も可能です。
+                  保有器具（BARWING 24kg可変式ダンベル・4WD連結20kg固定バーベル・Readaeer 5色チューブ・インクラインベンチ・7in1懸垂スタンド）と過去のトレーニング実績に完全最適化。自由に追加・削除・編集も可能です。
                 </p>
                 <button
                   type="button"
@@ -1445,10 +1532,19 @@ export default function App() {
                         </div>
                       </div>
                     )}
+
+                    {/* 進行ルール（ダブルプログレッション目安） */}
+                    <div className="rounded-xl bg-sky-500/10 border border-sky-500/30 px-3 py-2 text-[11px] font-bold text-sky-200 leading-relaxed flex items-start gap-1.5">
+                      <span className="shrink-0">📈 進行目安：</span>
+                      <span>{PROGRESSION_RULE_TEXT}</span>
+                    </div>
                   </div>
 
                   {/* 現場特化：器具セッティングUIカード */}
-                  <GearVisualizer exercise={currentExercise} />
+                  <GearVisualizer
+                    exercise={currentExercise}
+                    currentWeightKg={getEffectiveDbWeight(currentExercise)}
+                  />
 
                   {/* 今回セットの実績入力カード（レップ数・重量） */}
                   {!isInterval && (
@@ -1494,34 +1590,91 @@ export default function App() {
                           </div>
                         </div>
 
-                        {/* 実績重量・負荷コントローラー */}
+                        {/* 実績重量・負荷コントローラー（ダンベル種目は15ステップ選択・個別保持） */}
                         <div className="rounded-xl bg-zinc-950/80 border border-zinc-800 p-2.5 space-y-1.5">
-                          <div className="text-[10px] font-bold text-zinc-400">使用重量・負荷</div>
-                          <div className="flex items-center justify-between">
-                            <input
-                              type="text"
-                              value={inputWeight}
-                              onChange={(e) => setInputWeight(e.target.value)}
-                              className="w-full text-center font-black text-sm text-amber-300 bg-transparent border-b border-zinc-700 pb-0.5 focus:border-amber-400 focus:outline-none"
-                              placeholder="例: 10.0kg"
-                            />
+                          <div className="text-[10px] font-bold text-zinc-400">
+                            {currentExercise.gear_type === 'dumbbell'
+                              ? '重量ステップ (片手)'
+                              : '使用重量・負荷'}
                           </div>
-                          <div className="flex items-center justify-center gap-1 flex-wrap pt-0.5">
-                            {['20.0kg', '10.0kg', '自重', 'チューブ'].map((preset) => (
-                              <button
-                                key={preset}
-                                type="button"
-                                onClick={() => setInputWeight(preset)}
-                                className={`px-1.5 py-0.5 rounded text-[9px] font-bold border transition ${
-                                  inputWeight === preset
-                                    ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
-                                    : 'bg-zinc-900 text-zinc-400 border-zinc-800 hover:text-zinc-200'
-                                }`}
-                              >
-                                {preset}
-                              </button>
-                            ))}
-                          </div>
+                          {currentExercise.gear_type === 'dumbbell' ? (() => {
+                            const curKg = getEffectiveDbWeight(currentExercise);
+                            const stepIdx = Math.max(0, DUMBBELL_STEPS.indexOf(curKg));
+                            const selectStep = (nextKg) => {
+                              setInputWeight(`${nextKg}kg`);
+                              handleUpdateExerciseWeight(currentExercise.id, nextKg);
+                            };
+                            return (
+                              <div className="space-y-1.5">
+                                <div className="flex items-center justify-between gap-1">
+                                  <button
+                                    type="button"
+                                    disabled={stepIdx <= 0}
+                                    onClick={() => {
+                                      if (stepIdx > 0) selectStep(DUMBBELL_STEPS[stepIdx - 1]);
+                                    }}
+                                    className="w-7 h-8 rounded-lg bg-zinc-800 hover:bg-zinc-700 disabled:opacity-35 text-white font-black flex items-center justify-center active:scale-95 transition shrink-0"
+                                  >
+                                    <Minus className="w-3.5 h-3.5" />
+                                  </button>
+                                  <select
+                                    value={curKg}
+                                    onChange={(e) => selectStep(parseFloat(e.target.value))}
+                                    className="flex-1 min-w-0 text-center font-black text-base text-amber-300 bg-zinc-900 border border-zinc-700 rounded-lg py-1 focus:border-amber-400 focus:outline-none"
+                                  >
+                                    {DUMBBELL_STEPS.map((kg) => (
+                                      <option key={kg} value={kg} className="bg-zinc-900 text-white">
+                                        {kg}kg
+                                      </option>
+                                    ))}
+                                  </select>
+                                  <button
+                                    type="button"
+                                    disabled={stepIdx >= DUMBBELL_STEPS.length - 1}
+                                    onClick={() => {
+                                      if (stepIdx < DUMBBELL_STEPS.length - 1) {
+                                        selectStep(DUMBBELL_STEPS[stepIdx + 1]);
+                                      }
+                                    }}
+                                    className="w-7 h-8 rounded-lg bg-zinc-800 hover:bg-zinc-700 disabled:opacity-35 text-white font-black flex items-center justify-center active:scale-95 transition shrink-0"
+                                  >
+                                    <Plus className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                                <div className="text-[9px] text-center text-zinc-400 font-semibold">
+                                  Step {stepIdx + 1}/15（種目ごとに自動保存）
+                                </div>
+                              </div>
+                            );
+                          })() : (
+                            <>
+                              <div className="flex items-center justify-between">
+                                <input
+                                  type="text"
+                                  value={inputWeight}
+                                  onChange={(e) => setInputWeight(e.target.value)}
+                                  className="w-full text-center font-black text-sm text-amber-300 bg-transparent border-b border-zinc-700 pb-0.5 focus:border-amber-400 focus:outline-none"
+                                  placeholder="例: 20.0kg"
+                                />
+                              </div>
+                              <div className="flex items-center justify-center gap-1 flex-wrap pt-0.5">
+                                {['20.0kg', '自重', 'チューブ'].map((preset) => (
+                                  <button
+                                    key={preset}
+                                    type="button"
+                                    onClick={() => setInputWeight(preset)}
+                                    className={`px-1.5 py-0.5 rounded text-[9px] font-bold border transition ${
+                                      inputWeight === preset
+                                        ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                                        : 'bg-zinc-900 text-zinc-400 border-zinc-800 hover:text-zinc-200'
+                                    }`}
+                                  >
+                                    {preset}
+                                  </button>
+                                ))}
+                              </div>
+                            </>
+                          )}
                         </div>
                       </div>
 
@@ -1869,28 +2022,36 @@ export default function App() {
             <div className="rounded-2xl bg-[#151520] border border-zinc-800 p-4 space-y-3">
               <div>
                 <h3 className="text-sm font-black text-white">
-                  ① 4WD 可変式ダンベル（最大片手10kg）組み合わせ表
+                  ① BARWING 可変式ダンベル（2.5〜24kg × 2）全15段階刻み表
                 </h3>
                 <p className="text-[11px] text-zinc-400">
-                  シャフト＋カラー：約0.5kg ／ プレート：1.25kg×4、1.5kg×4、2.0kg×4
+                  片手ダイヤル式メイン機材（種目ごとに個別重量を自動保持）
                 </p>
               </div>
-              <div className="space-y-1.5">
+              <div className="grid grid-cols-5 gap-1.5">
                 {DUMBBELL_PRESETS.map((d) => (
                   <div
-                    key={d.weight}
-                    className="flex items-center justify-between rounded-xl bg-zinc-900 border border-zinc-800 px-3 py-2 text-xs"
+                    key={d.kg}
+                    className="rounded-xl bg-zinc-900 border border-zinc-800 p-2 text-center"
                   >
-                    <span
-                      className={`px-2 py-0.5 rounded font-black text-white bg-gradient-to-r ${d.color}`}
+                    <div
+                      className={`text-xs font-black text-white rounded px-1 py-0.5 bg-gradient-to-r ${d.color}`}
                     >
-                      {d.label}
-                    </span>
-                    <span className="font-bold text-zinc-300 text-[11px]">
-                      {d.formula}
-                    </span>
+                      {d.kg}kg
+                    </div>
+                    <div className="text-[9px] text-zinc-400 font-bold mt-1">
+                      Step {d.step}
+                    </div>
                   </div>
                 ))}
+              </div>
+              <div className="rounded-xl bg-purple-950/30 border border-purple-500/30 p-3 space-y-1">
+                <div className="text-xs font-black text-purple-300">
+                  ⚡ 4WD 連結バーベル（総重量 20.0kg 固定）
+                </div>
+                <p className="text-[11px] text-zinc-300 leading-relaxed">
+                  旧4WDダンベルセットを連結バーで固定運用。主な用途はヒップスラスト専任（その他バーベル種目はサブ扱い）。
+                </p>
               </div>
             </div>
 
@@ -2222,6 +2383,7 @@ export default function App() {
         isOpen={Boolean(editingExercise)}
         onClose={() => setEditingExercise(null)}
         exercise={editingExercise}
+        currentWeightKg={editingExercise ? getEffectiveDbWeight(editingExercise) : null}
         onSave={handleSaveEditedExercise}
       />
 
