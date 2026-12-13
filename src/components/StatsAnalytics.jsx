@@ -36,6 +36,9 @@ export function detectBodyPart(ex) {
   if (target.includes('腹') || target.includes('体幹') || target.includes('脚')) return 'core';
 
   // 2. targetが無い過去履歴（旧データ）用の名前フォールバック判定
+  if (name.includes('ディップス') && (name.includes('胸') || name.includes('前傾'))) {
+    return 'chest';
+  }
   if (name.includes('ラット') || name.includes('プルダウン') || name.includes('ローイング') || name.includes('ロウ') || name.includes('懸垂') || name.includes('チンニング')) {
     return 'back';
   }
