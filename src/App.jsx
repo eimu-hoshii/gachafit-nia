@@ -191,8 +191,11 @@ export default function App() {
 
   // ガチャモード: 'push' | 'pull' | 'all'
   const [gachaMode, setGachaMode] = useState('all');
-  // ギアフィルター: 'all'（同日混在自動防止） | 'dumbbell'（10kg） | 'barbell'（20kg） | 'bodyweight_tube'（自重・チューブ）
+  // ギアフィルター: 'all'（同日混在自動防止） | 'dumbbell'（BARWING） | 'barbell'（20kg） | 'bodyweight_tube'（自重・チューブ）
   const [gearFilter, setGearFilter] = useState('all');
+  // 回復度連動ガチャ（48h未満の疲労・回復中部位をガチャから自動除外）
+  const [excludeFatigued, setExcludeFatigued] = useState(true);
+  const [gachaNotice, setGachaNotice] = useState('');
   const [expandedFormId, setExpandedFormId] = useState(null);
   const [isSpinning, setIsSpinning] = useState(false);
   const [spinningPreview, setSpinningPreview] = useState([]);
@@ -431,7 +434,7 @@ export default function App() {
     return picked;
   };
 
-  // ガチャ抽選実行（ダンベル主軸・バーベル優先度下げ＆同日混在を完全防止）
+  // ガチャ抽選実行（部位別回復度連動フィルタ＋ダンベル主軸＋同日混在を完全防止）
   const handleRollGacha = (isReroll = false) => {
     if (isSpinning) return;
     soundManager.initAudio();
@@ -442,23 +445,53 @@ export default function App() {
         ? exercisesMaster
         : exercisesMaster.filter((ex) => ex.category === gachaMode);
 
-    // 2. ギアフィルタ（同日ダンベル/バーベル混在完全防止・おまかせ時はダンベル優先）
+    // 2. 部位別回復度フィルタ（48時間未満の疲労・回復中部位を自動排除）
+    let notice = '';
+    const fatigued48 = recoveryStatusList.filter((p) => p.hoursSince < 48);
+    const fatigued48Ids = fatigued48.map((p) => p.id);
+
+    if (excludeFatigued && fatigued48Ids.length > 0) {
+      const recoveredPool = basePool.filter(
+        (ex) => !fatigued48Ids.includes(detectBodyPart(ex))
+      );
+      if (recoveredPool.length > 0) {
+        basePool = recoveredPool;
+        notice = `🛡️ 回復待ち部位（${fatigued48.map((p) => p.name).join('・')}）を自動除外して抽選しました`;
+      } else {
+        // 48h未満除外で0件になった場合は24h未満（🔴のみ除外）へ段階緩和
+        const fatigued24 = recoveryStatusList.filter((p) => p.hoursSince < 24);
+        const fatigued24Ids = fatigued24.map((p) => p.id);
+        const relaxedPool = basePool.filter(
+          (ex) => !fatigued24Ids.includes(detectBodyPart(ex))
+        );
+        if (relaxedPool.length > 0) {
+          basePool = relaxedPool;
+          notice = `⚠️ 選択モード内がほぼ回復中のため、24h未満（${fatigued24.map((p) => p.name).join('・')}）のみ除外に緩和しました`;
+        } else {
+          notice = '⚠️ 選択モード内の全部位が回復中のため、除外制限を解除して抽選しました';
+        }
+      }
+    }
+
+    // 3. ギアフィルタ（同日ダンベル/バーベル混在完全防止・おまかせ時はダンベル優先）
+    const filterByGear = (list, gear) => {
+      if (gear === 'dumbbell') return list.filter((ex) => ex.gear_type !== 'barbell');
+      if (gear === 'barbell') return list.filter((ex) => ex.gear_type !== 'dumbbell');
+      if (gear === 'bodyweight_tube') return list.filter((ex) => ['bodyweight', 'tube'].includes(ex.gear_type));
+      return list;
+    };
+
     let effectiveGear = gearFilter;
     if (gearFilter === 'all') {
       // メイン機材のBARWING可変式ダンベルを優先（80%ダンベル / 20%バーベル）
       effectiveGear = Math.random() < 0.8 ? 'dumbbell' : 'barbell';
     }
 
-    let pool = basePool;
-    if (effectiveGear === 'dumbbell') {
-      // ダンベル ＋ 自重・チューブ（バーベルは完全除外）
-      pool = basePool.filter((ex) => ex.gear_type !== 'barbell');
-    } else if (effectiveGear === 'barbell') {
-      // バーベル ＋ 自重・チューブ（ダンベルは完全除外）
-      pool = basePool.filter((ex) => ex.gear_type !== 'dumbbell');
-    } else if (effectiveGear === 'bodyweight_tube') {
-      // 自重・チューブのみ
-      pool = basePool.filter((ex) => ['bodyweight', 'tube'].includes(ex.gear_type));
+    let pool = filterByGear(basePool, effectiveGear);
+    // おまかせ時に片側の回復済み候補が空ならもう一方のギアへフォールバック
+    if (pool.length === 0 && gearFilter === 'all') {
+      const altGear = effectiveGear === 'dumbbell' ? 'barbell' : 'dumbbell';
+      pool = filterByGear(basePool, altGear);
     }
 
     // 候補が不足した場合はbasePoolへフォールバック
@@ -466,6 +499,7 @@ export default function App() {
 
     const count = Math.min(savedState.menuCount || 4, pool.length);
 
+    setGachaNotice(notice);
     setIsSpinning(true);
     setWorkoutFinished(false);
 
@@ -817,27 +851,64 @@ export default function App() {
           <div className="space-y-4">
             <div className="rounded-2xl bg-[#151520] border border-zinc-800/90 p-3.5 space-y-3">
               {/* 超回復ステータス ミニインジケーター（メニュー選定即時判断用） */}
-              <div className="flex items-center justify-between pb-2 border-b border-zinc-800/60 flex-wrap gap-1">
-                <span className="text-[11px] font-black text-zinc-300 flex items-center gap-1">
-                  <Flame className="w-3.5 h-3.5 text-rose-500" />
-                  超回復レディネス:
-                </span>
-                <div className="flex items-center gap-1 flex-wrap">
-                  {recoveryStatusList.map((p) => (
-                    <span
-                      key={p.id}
-                      title={`${p.name}: ${p.status} (${p.hoursSince === Infinity ? '未実施' : Math.round(p.hoursSince) + 'h前'})`}
-                      className={`text-[9px] font-black px-1.5 py-0.5 rounded border ${
-                        p.percent >= 100
-                          ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
-                          : p.hoursSince < 24
-                          ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
-                          : 'bg-zinc-900 text-zinc-400 border-zinc-800'
-                      }`}
-                    >
-                      {p.name}{p.percent >= 100 ? '🟢' : p.hoursSince < 24 ? '🔴' : '🟡'}
-                    </span>
-                  ))}
+              <div className="pb-2 border-b border-zinc-800/60 space-y-2">
+                <div className="flex items-center justify-between flex-wrap gap-1">
+                  <span className="text-[11px] font-black text-zinc-300 flex items-center gap-1">
+                    <Flame className="w-3.5 h-3.5 text-rose-500" />
+                    超回復レディネス:
+                  </span>
+                  <div className="flex items-center gap-1 flex-wrap">
+                    {recoveryStatusList.map((p) => {
+                      const isExcluded = excludeFatigued && p.hoursSince < 48;
+                      return (
+                        <span
+                          key={p.id}
+                          title={`${p.name}: ${p.status} (${p.hoursSince === Infinity ? '未実施' : Math.round(p.hoursSince) + 'h前'})${isExcluded ? ' [ガチャ除外中]' : ''}`}
+                          className={`text-[9px] font-black px-1.5 py-0.5 rounded border transition ${
+                            isExcluded
+                              ? 'bg-rose-950/60 text-rose-400/70 border-rose-500/30 line-through'
+                              : p.percent >= 100
+                              ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                              : p.hoursSince < 24
+                              ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                              : p.hoursSince < 48
+                              ? 'bg-orange-500/15 text-orange-300 border-orange-500/30'
+                              : 'bg-zinc-900 text-zinc-400 border-zinc-800'
+                          }`}
+                        >
+                          {p.name}{p.percent >= 100 ? '🟢' : p.hoursSince < 24 ? '🔴' : p.hoursSince < 48 ? '🟠' : '🟡'}
+                        </span>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* 回復度連動ガチャON/OFFトグル */}
+                <div className="flex items-center justify-between gap-2 bg-zinc-950/80 border border-zinc-800/80 rounded-xl px-2.5 py-1.5">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[10px] font-black text-zinc-200 flex items-center gap-1">
+                      🛡️ 疲労部位を自動除外（48h未満）
+                    </div>
+                    <div className="text-[9px] text-zinc-400 truncate">
+                      {(() => {
+                        const fatigued = recoveryStatusList.filter((p) => p.hoursSince < 48);
+                        if (!excludeFatigued) return 'OFF: 全部位を対象にガチャ抽選';
+                        if (fatigued.length === 0) return '全5部位 回復完了◎（除外なし）';
+                        return `ガチャ除外中: ${fatigued.map((p) => p.name).join('・')}`;
+                      })()}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setExcludeFatigued((v) => !v)}
+                    className={`px-2.5 py-1 rounded-lg text-[10px] font-black border transition shrink-0 ${
+                      excludeFatigued
+                        ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50'
+                        : 'bg-zinc-900 text-zinc-400 border-zinc-700'
+                    }`}
+                  >
+                    {excludeFatigued ? 'ON' : 'OFF'}
+                  </button>
                 </div>
               </div>
 
@@ -1090,6 +1161,12 @@ export default function App() {
                     すぐ開始 <ChevronRight className="w-4 h-4" />
                   </button>
                 </div>
+
+                {gachaNotice && (
+                  <div className="px-3 py-1.5 rounded-xl bg-emerald-950/40 border border-emerald-500/30 text-[10px] font-bold text-emerald-300">
+                    {gachaNotice}
+                  </div>
+                )}
 
                 {todaysMenu.map((ex, idx) => {
                   const doneSets = completedSetsLog[ex.id] || 0;
