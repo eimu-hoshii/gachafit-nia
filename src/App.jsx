@@ -415,8 +415,8 @@ export default function App() {
     const picked = [];
     while (picked.length < count && remaining.length > 0) {
       const weights = remaining.map((ex) => {
-        if (ex.gacha_priority === 'sub') return 0.35;
-        if (ex.gear_type === 'dumbbell') return 1.25;
+        if (ex.gear_type === 'barbell') return ex.gacha_priority === 'main' ? 0.2 : 0.1;
+        if (ex.gear_type === 'dumbbell') return 1.3;
         return 1.0;
       });
       const total = weights.reduce((a, b) => a + b, 0);
@@ -483,15 +483,17 @@ export default function App() {
 
     let effectiveGear = gearFilter;
     if (gearFilter === 'all') {
-      // メイン機材のBARWING可変式ダンベルを優先（80%ダンベル / 20%バーベル）
-      effectiveGear = Math.random() < 0.8 ? 'dumbbell' : 'barbell';
+      // おまかせ時はバーベルを原則除外（ダンベル＋自重・チューブのみを最優先）
+      effectiveGear = 'dumbbell';
     }
 
     let pool = filterByGear(basePool, effectiveGear);
-    // おまかせ時に片側の回復済み候補が空ならもう一方のギアへフォールバック
+    // おまかせ時にダンベル＋自重・チューブの候補が0件（他にやることが無い）時のみバーベルへフォールバック
     if (pool.length === 0 && gearFilter === 'all') {
-      const altGear = effectiveGear === 'dumbbell' ? 'barbell' : 'dumbbell';
-      pool = filterByGear(basePool, altGear);
+      pool = filterByGear(basePool, 'barbell');
+      if (pool.length > 0) {
+        notice = (notice ? notice + ' / ' : '') + '⚡ DB・自重に該当種目がないためバーベルを最終候補として選出';
+      }
     }
 
     // 候補が不足した場合はbasePoolへフォールバック
@@ -1004,7 +1006,7 @@ export default function App() {
                 </div>
                 <div className="grid grid-cols-2 gap-1.5">
                   {[
-                    { id: 'all', label: '🔄 おまかせ', desc: 'DB優先・同日混在を自動回避' },
+                    { id: 'all', label: '🔄 おまかせ', desc: 'DB・自重優先（BBは最終手段）' },
                     { id: 'dumbbell', label: '🏋️ ダンベル（2.5〜24kg）', desc: 'BARWING可変式＋自重チューブ' },
                     { id: 'barbell', label: '⚡ バーベル（20kg固定）', desc: '4WD連結＋自重チューブ' },
                     { id: 'bodyweight_tube', label: '🧗 自重・チューブ', desc: '器具準備なしで即実行' }
