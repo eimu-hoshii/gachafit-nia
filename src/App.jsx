@@ -1177,82 +1177,50 @@ export default function App() {
                     <div
                       key={ex.id}
                       onClick={() => startWorkout(idx)}
-                      className="group cursor-pointer rounded-2xl bg-[#151520] hover:bg-[#1B1B29] border border-zinc-800 hover:border-rose-500/50 p-3.5 transition shadow-md"
+                      className="group cursor-pointer rounded-2xl bg-[#151520] hover:bg-[#1B1B29] border border-zinc-800 hover:border-rose-500/50 p-3.5 transition shadow-md space-y-2"
                     >
-                      <div className="flex items-start justify-between gap-2.5">
-                        <div className="flex items-start gap-2.5 flex-1 min-w-0">
-                          <span className="w-7 h-7 rounded-lg bg-rose-600/20 border border-rose-500/40 text-rose-400 font-black text-xs flex items-center justify-center shrink-0 mt-0.5">
+                      {/* 1行目：番号・属性バッジ群（左） ＆ 編集/並替/削除アクション（右） */}
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                          <span className="w-6 h-6 rounded-lg bg-rose-600/20 border border-rose-500/40 text-rose-400 font-black text-xs flex items-center justify-center shrink-0">
                             {idx + 1}
                           </span>
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <span
-                                className={`text-[10px] font-black uppercase px-1.5 py-0.5 rounded ${
-                                  ex.category === 'push'
-                                    ? 'bg-rose-500/20 text-rose-300'
-                                    : 'bg-sky-500/20 text-sky-300'
-                                }`}
-                              >
-                                {ex.category.toUpperCase()}
-                              </span>
-                              {ex.rep_type === 'to_failure' ? (
-                                <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40">
-                                  🔥 限界まで
-                                </span>
-                              ) : (
-                                <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-500/40">
-                                  🎯 回数指定
-                                </span>
-                              )}
-                              <span className="text-[11px] font-bold text-zinc-400">
-                                {ex.target}
-                              </span>
-                              {recStatus && (
-                                <span
-                                  className={`text-[9px] font-black px-1.5 py-0.5 rounded border ${
-                                    recStatus.percent >= 100
-                                      ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
-                                      : recStatus.hoursSince < 24
-                                      ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
-                                      : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
-                                  }`}
-                                >
-                                  {recStatus.name}: {recStatus.badge}
-                                </span>
-                              )}
-                            </div>
-                            <h3 className="text-sm font-black text-white mt-1 group-hover:text-rose-300 transition leading-snug break-words">
-                              {ex.name}
-                            </h3>
-                          </div>
-                        </div>
-
-                        <div className="text-right shrink-0 ml-2">
-                          <span className="inline-block px-2 py-0.5 rounded-md bg-zinc-900 border border-zinc-700 text-[11px] font-extrabold text-zinc-200 whitespace-nowrap">
-                            {ex.sets}セット × {ex.reps}
+                          <span
+                            className={`text-[10px] font-black uppercase px-1.5 py-0.5 rounded whitespace-nowrap ${
+                              ex.category === 'push'
+                                ? 'bg-rose-500/20 text-rose-300'
+                                : 'bg-sky-500/20 text-sky-300'
+                            }`}
+                          >
+                            {ex.category.toUpperCase()}
                           </span>
-                          {doneSets > 0 && (
-                            <div className="text-[10px] font-bold text-emerald-400 mt-1">
-                              {doneSets}/{ex.sets} 完了
-                            </div>
+                          {ex.rep_type === 'to_failure' ? (
+                            <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 whitespace-nowrap">
+                              🔥 限界まで
+                            </span>
+                          ) : (
+                            <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-500/40 whitespace-nowrap">
+                              🎯 回数指定
+                            </span>
                           )}
-                        </div>
-                      </div>
-
-                      {/* 器具情報 ＆ 種目カスタマイズアクション */}
-                      <div className="mt-2.5 pt-2 border-t border-zinc-800/80 flex items-center justify-between gap-2 text-xs flex-wrap">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/30 text-amber-300 font-bold">
-                            📐 {ex.bench_angle}
-                          </span>
-                          <span className="px-2 py-0.5 rounded-md bg-zinc-900 border border-zinc-700 text-zinc-200 font-bold">
-                            🏋️ {getDisplayGearSetting(ex)}
-                          </span>
+                          {recStatus && (
+                            <span
+                              className={`text-[10px] font-black px-1.5 py-0.5 rounded border whitespace-nowrap ${
+                                recStatus.percent >= 100
+                                  ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                                  : recStatus.hoursSince < 24
+                                  ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                                  : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                              }`}
+                            >
+                              {recStatus.name}: {recStatus.badge}
+                            </span>
+                          )}
                         </div>
 
                         {/* 種目ごとの手動カスタマイズボタン群 */}
                         <div
-                          className="flex items-center gap-1 shrink-0 ml-auto"
+                          className="flex items-center gap-1 shrink-0"
                           onClick={(e) => e.stopPropagation()}
                         >
                           <button
@@ -1293,7 +1261,38 @@ export default function App() {
                           </button>
                         </div>
                       </div>
-                      <p className="mt-1.5 text-[11px] text-zinc-400">
+
+                      {/* 2行目：種目名（カード全幅を使用・途中改行を防止） */}
+                      <div className="space-y-0.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <h3 className="text-[15px] font-black text-white group-hover:text-rose-300 transition leading-snug">
+                            {ex.name}
+                          </h3>
+                          {doneSets > 0 && (
+                            <span className="text-[10px] font-black text-emerald-400 bg-emerald-500/15 border border-emerald-500/30 px-1.5 py-0.5 rounded whitespace-nowrap shrink-0">
+                              {doneSets}/{ex.sets} 完了
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] font-bold text-zinc-400 leading-snug">
+                          🎯 {ex.target}
+                        </div>
+                      </div>
+
+                      {/* 3行目：セット×回数 ＆ 器具・角度情報 */}
+                      <div className="pt-2 border-t border-zinc-800/80 flex items-center gap-1.5 flex-wrap text-[11px]">
+                        <span className="px-2 py-0.5 rounded-md bg-rose-500/15 border border-rose-500/35 font-extrabold text-rose-200">
+                          🔁 {ex.sets}セット × {ex.reps}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/30 text-amber-300 font-bold">
+                          📐 {ex.bench_angle}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-md bg-zinc-900 border border-zinc-700 text-zinc-200 font-bold">
+                          🏋️ {getDisplayGearSetting(ex)}
+                        </span>
+                      </div>
+
+                      <p className="text-[11px] text-zinc-400 leading-relaxed">
                         🔧 {ex.setup_detail}
                       </p>
 
