@@ -176,7 +176,7 @@ export const SPECIALIZED_COURSES = [
   {
     id: 'chest_focus',
     title: '胸集中フォーカス',
-    subtitle: 'DBプレス16kg主軸・上部・フライ・自重仕上げ',
+    subtitle: 'DBプレス13.5kg主軸・上部・フライ・自重仕上げ',
     badge: '4種目',
     color: 'from-rose-600/20 to-pink-600/20 border-rose-500/50 text-rose-300',
     exerciseIds: [
@@ -214,7 +214,7 @@ export const SPECIALIZED_COURSES = [
   {
     id: 'arms_focus',
     title: '腕集中パンプ',
-    subtitle: '二頭8kgストレッチ＆三頭9.5kg本命ライイング',
+    subtitle: '二頭8kgストレッチ＆三頭7kg本命ライイング',
     badge: '4種目',
     color: 'from-violet-600/20 to-purple-600/20 border-violet-500/50 text-violet-300',
     exerciseIds: [
